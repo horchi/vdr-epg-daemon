@@ -203,6 +203,7 @@ class cEpgHttpd : public cFrame, public cWebTools, public cSystemNotification
       int doSeriesMedia(MHD_Connection* connection, json_t* obj, MemoryStruct* data);
       int doGenres(MHD_Connection* connection, json_t* obj);
       int doCategories(MHD_Connection* connection, json_t* obj);
+      int doTipps(MHD_Connection* connection, json_t* obj);
       int doChannels(MHD_Connection* connection, json_t* obj);
       int doVdrs(MHD_Connection* connection, json_t* obj);
       int doUsers(MHD_Connection* connection, json_t* obj);
@@ -285,6 +286,7 @@ class cEpgHttpd : public cFrame, public cWebTools, public cSystemNotification
       cDbStatement* selectEventsStartInRange {};
       cDbStatement* selectGenres {};
       cDbStatement* selectCategories {};
+      cDbStatement* selectTipps {};
       cDbStatement* selectEvent {};
       cDbStatement* selectEventByTime {};
       cDbStatement* selectAllMap {};
@@ -342,6 +344,7 @@ class cEpgHttpd : public cFrame, public cWebTools, public cSystemNotification
       cDbValue* eventsUpdSp {};
       cDbValue* eventsGenre {};
       cDbValue* eventsCategory {};
+      cDbValue* eventsTipp {};
 
       cDbValue* mapChannelName {};
       cDbValue* mapChannelId {};

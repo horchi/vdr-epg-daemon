@@ -4,8 +4,8 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.24"
-#define VERSION_DATE "28.11.2026"
+#define _VERSION     "1.4.25"
+#define VERSION_DATE "02.12.2026"
 #define DB_API       8
 
 #ifdef GIT_REV
@@ -16,6 +16,12 @@
 
 /*
  * ------------------------------------
+
+2026-12-02: version 1.4.25 (horchi)
+   - Change: http keep-alive, keep the connection to speedup communication
+   - Change: event detail, season/part/number only if set
+   - Added: tipp checkboxes of the search form from existing values (data/tipps)
+   - Change: moved epgdata plugin to PLUGINS/epgd-plugin-epgdata
 
 2026-11-28: version 1.4.24 (horchi)
    - Change: faster check of already recorded events (timer list, search timer runs)

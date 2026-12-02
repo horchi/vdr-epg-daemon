@@ -432,8 +432,9 @@ let catCache = null;
 
 async function categoriesAndGenres() {
    if (!catCache) {
-      const [c, g] = await Promise.all([get('data/categories').catch(() => ({})), get('data/genres').catch(() => ({}))]);
-      catCache = { categories: (c.categories || []).sort(), genres: (g.genres || []).sort() };
+      const [c, g, tp] = await Promise.all([get('data/categories').catch(() => ({})), get('data/genres').catch(() => ({})),
+                                            get('data/tipps').catch(() => ({}))]);
+      catCache = { categories: (c.categories || []).sort(), genres: (g.genres || []).sort(), tipps: (tp.tipps || []).sort() };
    }
 
    return catCache;
@@ -447,7 +448,7 @@ const quoteList = (a) => a.map((x) => "'" + x + "'").join(',');
 
 export async function searchForm(t = {}, { embedded = false } = {}) {
    const p = state.profile;
-   const { categories, genres } = await busy(categoriesAndGenres());
+   const { categories, genres, tipps: tippValues } = await busy(categoriesAndGenres());
    let type = embedded ? 'S' : (t.type || 'R');
 
    const isSerie = t.category === 'Serie';
@@ -470,7 +471,8 @@ export async function searchForm(t = {}, { embedded = false } = {}) {
    const $year = $('<input class="input input-num" placeholder="1990-2000">').val(t.year || '');
    const cats = chipPicker({ options: categories, values: unquoteList(t.category), placeholder: tre.category + ' …' });
    const gens = chipPicker({ options: genres, values: unquoteList(t.genre), placeholder: tre.genre + ' …' });
-   const tipps = ['GoldTipp', 'TagesTipp', 'TopTipp'].map((v) => ({ v, cb: checkbox(v, (t.tipp || '').includes("'" + v + "'")) }));
+   const tippSel = unquoteList(t.tipp);   // keep stored values even if no event carries them at the moment
+   const tipps = [...new Set([...tippValues, ...tippSel])].map((v) => ({ v, cb: checkbox(v, tippSel.includes(v)) }));
    const noEpg = checkbox(trt.noEpgMatch, t.noepgmatch == 1);
    const advOpen = !!(t.episodename || t.season || t.seasonpart || t.year || t.category || t.genre || t.tipp || t.noepgmatch == 1);
 
@@ -519,7 +521,7 @@ export async function searchForm(t = {}, { embedded = false } = {}) {
          field(trt.episodepartname, $episode),
          $('<div class="row">').append(field(tre.season, $season), field(tre.part, $part), field(tre.year, $year)),
          field(tre.category, cats.$el), field(tre.genre, gens.$el),
-         field('Tipp', $('<div class="check-row">').append(tipps.map((x) => x.cb.$el))),
+         tipps.length ? field('Tipp', $('<div class="check-row">').append(tipps.map((x) => x.cb.$el))) : null,
          noEpg.$el),
       section(trt.noRepeat, (t.repeatfields || 0) > 0, 'sTRepeat',
          $('<div class="check-row">').append(repFields.map((f) => f.$el))).addClass('no-search'),

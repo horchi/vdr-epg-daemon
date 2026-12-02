@@ -57,6 +57,7 @@ cEpgHttpd::UserRight cEpgHttpd::userrights[] =
    { "/data/seriesmedia",       umAll|umNologin          },
    { "/data/genres",            umAll|umNologin          },
    { "/data/categories",        umAll|umNologin          },
+   { "/data/tipps",             umAll|umNologin          },
 
    { "/data/events",            umAll                    },
    { "/data/event",             umAll                    },
@@ -510,6 +511,17 @@ int cEpgHttpd::initDb()
    selectCategories->build(") from %s", useeventsDb->TableName());
 
    status += selectCategories->prepare();
+
+   // select distinct(tipp)
+   //    from events
+
+   selectTipps = new cDbStatement(useeventsDb);
+
+   selectTipps->build("select distinct(");
+   selectTipps->bind("Tipp", cDBS::bndOut);
+   selectTipps->build(") from %s", useeventsDb->TableName());
+
+   status += selectTipps->prepare();
 
    // -> select events running at specific time
    //
@@ -1249,6 +1261,7 @@ int cEpgHttpd::initDb()
       + useeventsDb->init(eventsUpdSp, "UpdSp")
       + useeventsDb->init(eventsGenre, "Genre")
       + useeventsDb->init(eventsCategory, "Category")
+      + useeventsDb->init(eventsTipp, "Tipp")
 
       + mapDb->init(mapChannelName, "ChannelName")
       + mapDb->init(mapChannelId, "ChannelId")
@@ -1285,6 +1298,7 @@ int cEpgHttpd::exitDb()
    delete selectEventsStartInRange;  selectEventsStartInRange = 0;
    delete selectGenres;              selectGenres = 0;
    delete selectCategories;          selectCategories = 0;
+   delete selectTipps;               selectTipps = 0;
    delete selectEvent;               selectEvent = 0;
    delete selectEventByTime;         selectEventByTime = 0;
    delete selectAllMap;              selectAllMap = 0;
@@ -1588,6 +1602,8 @@ int cEpgHttpd::performDataRequest(MHD_Connection* tcp, const char* url, MemorySt
          statusCode = doGenres(tcp, response);
       else if (strcmp(method, "categories") == 0)
          statusCode = doCategories(tcp, response);
+      else if (strcmp(method, "tipps") == 0)
+         statusCode = doTipps(tcp, response);
       else if (strcmp(method, "vdrs") == 0)
          statusCode = doVdrs(tcp, response);
       else if (strcmp(method, "users") == 0)
@@ -1926,6 +1942,17 @@ MHD_Result cEpgHttpd::dispatcher(void* cls, MHD_Connection* tcp,
 
    else if (strcmp(method, "GET") == 0)
    {
+      // answer not before the second call, libmicrohttpd (1.0) closes the connection
+      //   ('Connection: close', no keep-alive) if the response is queued at the first call
+
+      static int getStarted {0};
+
+      if (!(*con_cls))
+      {
+         *con_cls = &getStarted;
+         return MHD_YES;
+      }
+
       if (EpgdConfig.httpUseTls && !isEmpty(EpgdConfig.httpUser))
       {
          if (!isAuthenticated(tcp, EpgdConfig.httpUser, EpgdConfig.httpPass))

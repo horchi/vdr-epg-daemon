@@ -1137,6 +1137,27 @@ int cEpgHttpd::doCategories(MHD_Connection* tcp, json_t* obj)
 }
 
 //***************************************************************************
+// Do Tipps
+//***************************************************************************
+
+int cEpgHttpd::doTipps(MHD_Connection* tcp, json_t* obj)
+{
+   json_t* oTipps = json_array();
+
+   useeventsDb->clear();
+
+   for (int found = selectTipps->find(); found; found = selectTipps->fetch())
+      if (!isEmpty(eventsTipp->getStrValue()))
+         json_array_append_new(oTipps, json_string(eventsTipp->getStrValue()));
+
+   selectTipps->freeResult();
+
+   json_object_set_new(obj, "tipps", oTipps);
+
+   return MHD_HTTP_OK;
+}
+
+//***************************************************************************
 // Do Vdrs
 //***************************************************************************
 
@@ -1407,10 +1428,17 @@ int cEpgHttpd::doEvent(MHD_Connection* tcp, json_t* obj, MemoryStruct* data)
       addFieldToJson(oEpiData, useeventsDb, "EPISODEEXTRACOL1", yes, "extracol1");
       addFieldToJson(oEpiData, useeventsDb, "EPISODEEXTRACOL2", yes, "extracol2");
       addFieldToJson(oEpiData, useeventsDb, "EPISODEEXTRACOL3", yes, "extracol3");
-      addFieldToJson(oEpiData, useeventsDb, "EPISODESEASON",    yes, "season");
-      addFieldToJson(oEpiData, useeventsDb, "EPISODEPART",      yes, "part");
-      addFieldToJson(oEpiData, useeventsDb, "EPISODEPARTS",     yes, "parts");
-      addFieldToJson(oEpiData, useeventsDb, "EPISODENUMBER",    yes, "number");
+
+      // numeric episode fields only if set (no series -> NULL -> would be 0)
+
+      if (useeventsDb->getIntValue("EPISODESEASON"))
+         addFieldToJson(oEpiData, useeventsDb, "EPISODESEASON", yes, "season");
+      if (useeventsDb->getIntValue("EPISODEPART"))
+         addFieldToJson(oEpiData, useeventsDb, "EPISODEPART",   yes, "part");
+      if (useeventsDb->getIntValue("EPISODEPARTS"))
+         addFieldToJson(oEpiData, useeventsDb, "EPISODEPARTS",  yes, "parts");
+      if (useeventsDb->getIntValue("EPISODENUMBER"))
+         addFieldToJson(oEpiData, useeventsDb, "EPISODENUMBER", yes, "number");
 
       // ---------------------
       // collect scraper data

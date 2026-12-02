@@ -9,7 +9,7 @@ lib/tst
 epglv/mysqlepglv.so
 epgd
 epghttpd
-PLUGINS/epgdata/libepgd-epgdata.so
+PLUGINS/epgd-plugin-epgdata/libepgd-epgdata.so
 eptst
 lib/pytst
 /Make.config
