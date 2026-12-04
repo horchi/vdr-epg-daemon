@@ -845,8 +845,12 @@ int cSearchTimer::checkTimers()
       if (namingmode != tnmDefault)
       {
          // execute python - calc recording name
+         //   an empty result (e.g. template '%shorttext%' and event without short text) is ignored like
+         //   on timer creation - otherwise FILE is cleared on every check and epg2vdr prepends the
+         //   directory again to the file of the VDR timer, the name grows endlessly
 
-         if (ptyRecName->execute(useeventsDb, namingmode, tmplExpression) == success)
+         if (ptyRecName->execute(useeventsDb, namingmode, tmplExpression) == success
+             && !isEmpty(ptyRecName->getResult()))
          {
             if (!timerDb->hasValue("FILE", ptyRecName->getResult()))
             {
