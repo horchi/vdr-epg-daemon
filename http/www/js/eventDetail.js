@@ -162,7 +162,7 @@ function frame() {
    });
 
    const $tools = $('<header class="dlg-head ed-toolbar">').append(
-      iconButton('record', tre.record).addClass('ed-record').on('click', doRecord),
+      iconButton('alarm', tre.record).addClass('ed-record').on('click', doRecord),
       iconButton('tv', tre.ch_switch).addClass('ed-play').on('click', doPlay),
       iconButton('film', 'Im Browser abspielen').addClass('ed-stream').on('click', () => playRecording(event)),
       iconButton('live', 'Live im Browser ansehen').addClass('ed-live')

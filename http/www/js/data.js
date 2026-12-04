@@ -104,7 +104,7 @@ export function doneBadge(e) {
       return $('<span class="badge badge-done">').attr('title', tr.pages.eventDetail.alreadyRecorded).html(icon('check'));
 
    if (!e.timerid && (e.donestate === 'Q' || e.donestate === 'C'))
-      return $('<span class="badge badge-planned">').attr('title', tr.pages.eventDetail.plannedOther).html(icon('record'));
+      return $('<span class="badge badge-planned">').attr('title', tr.pages.eventDetail.plannedOther).html(icon('alarm'));
 
    return null;
 }

@@ -130,7 +130,7 @@ function renderActions(hasResults = false) {
          $('<button type="button" class="btn btn-danger">').append(icon('trash'), $('<span>').text(tr.del)).on('click', deleteSearch));
 
    if (canSave)
-      $a.append($('<button type="button" class="btn">').append(icon('record'), $('<span>').text('Als Suchtimer anlegen'))
+      $a.append($('<button type="button" class="btn">').append(icon('alarm'), $('<span>').text('Als Suchtimer anlegen'))
          .on('click', () => {
             const d = criteria(false);
             openSearchTimerDialog({ ...d, id: undefined, name: '', type: 'R' });

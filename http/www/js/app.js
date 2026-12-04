@@ -25,7 +25,7 @@ const pages = {
    now:            { label: tr.menu.now, icon: 'clock', page: pageNow },
    magazine:       { label: tr.menu.magazine, icon: 'now', page: pageMagazine },
    timeline:       { label: tr.menu.timeline, icon: 'timeline', page: pageTimeline },
-   timers:         { label: tr.menu.timer, icon: 'timer', page: pageTimers },
+   timers:         { label: tr.menu.timer, icon: 'alarm', page: pageTimers },
    records:        { label: tr.menu.records, icon: 'film', page: pageRecords, right: rights.recordings },
    search:         { label: tr.menu.search, icon: 'search', page: pageSearch, right: rights.searchTimer },
    settings:       { label: tr.menu.options, icon: 'gear', page: pageSettings },
@@ -46,7 +46,7 @@ function buildLayout() {
       $nav,
       $('<div class="topbar-right">').append(
          $('<button type="button" class="btn btn-icon btn-flat theme-toggle">').on('click', () => { cycleMode(); renderThemeToggle(); }),
-         $('<div class="vdr-select">').append($('<a class="btn btn-flat vdr-link">').append(icon('tv'), $('<span>').text('VDR')), $('<select class="input">')
+         $('<div class="vdr-select">').append($('<select class="input">').attr({ title: 'VDR', 'aria-label': 'VDR' })
             .on('change', function () { selectVdr(this.value); })),
          $('<div class="user">'))
    ).appendTo(document.body);
@@ -119,12 +119,6 @@ function renderVdrs() {
 
    $sel.val(state.currentVdr?.uuid || '');
    $('.vdr-select').toggle(Object.keys(state.vdrs).length > 0);
-
-   // 'VDR' leads to the VDR list (wake up, start) - plain text without the right to open it
-
-   const canEdit = hasRight(rights.configEdit);
-   $('.vdr-link').attr({ href: canEdit ? '#settings?tab=vdrs' : null, title: canEdit ? 'VDRs anzeigen / wecken' : null })
-      .toggleClass('disabled', !canEdit);
 }
 
 // ---------------------------------------------------------------------------

@@ -70,7 +70,7 @@ export function destroy() {
 const pad4 = (n) => String(10000 + (n || 0)).slice(1);
 const vdrName = (uuid) => state.vdrs[uuid]?.name || '–';
 
-const timerStateIcons = { D: 'trash', E: 'alert', F: 'check', R: 'record', P: 'clock', U: 'help' };
+const timerStateIcons = { D: 'trash', E: 'alert', F: 'check', R: 'alarm', P: 'clock', U: 'help' };
 const doneStateIcons = { D: 'trash', F: 'alert', f: 'alert', R: 'check', C: 'copy', Q: 'clock', J: 'close' };
 const pageSize = () => +state.profile.maxListEntries || 100;
 
@@ -173,7 +173,7 @@ function timersTab($body) {
 
 function searchTimersTab($body) {
    const canEdit = hasRight(rights.searchTimerEdit);
-   const typeIcon = { R: 'record', V: 'tv', S: 'search' };
+   const typeIcon = { R: 'alarm', V: 'tv', S: 'search' };
 
    const list = dataList({
       columns: [

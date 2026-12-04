@@ -1,4 +1,4 @@
-// Page "Übersicht" – dashboard: running recordings, next timers, latest recordings, VDRs,
+// Page "Übersicht" – dashboard: VDRs, running recordings, next timers, latest recordings,
 //   disk space, unread messages and problems, state of the epgd
 
 import { state, hasRight, rights } from '../state.js';
@@ -134,7 +134,7 @@ function renderTiles(d) {
 
    if (d.timers) {
       const n = d.running.length;
-      $t.append(tile('#timers?tab=timers', 'record', 'Laufende Aufnahmen', n ? String(n) : 'keine',
+      $t.append(tile('#timers?tab=timers', 'alarm', 'Laufende Aufnahmen', n ? String(n) : 'keine',
          n ? d.running.map((r) => r.title).join(', ') : null, n ? 'ov-rec' : ''));
 
       const next = d.next[0];
@@ -190,8 +190,11 @@ const empty = (text) => $('<p class="dim ov-empty">').text(text);
 function renderCards(d) {
    const $g = $page.find('.ov-grid').empty();
 
+   if (d.allVdrs.length || d.epgd)
+      $g.append(card('VDRs', 'tv', hasRight(rights.configEdit) ? '#settings?tab=vdrs' : null, vdrList(d)));
+
    if (d.running.length)
-      $g.append(card('Laufende Aufnahmen', 'record', '#timers?tab=timers', runningList(d.running), 'ov-running'));
+      $g.append(card('Laufende Aufnahmen', 'alarm', '#timers?tab=timers', runningList(d.running), 'ov-running'));
 
    if (d.timers)
       $g.append(card('Nächste Timer', 'timer', '#timers?tab=timers',
@@ -204,9 +207,6 @@ function renderCards(d) {
 
    if (notes)
       $g.append(card('Hinweise', 'alert', null, notes, 'ov-notes'));
-
-   if (d.allVdrs.length || d.epgd)
-      $g.append(card('VDRs', 'tv', hasRight(rights.configEdit) ? '#settings?tab=vdrs' : null, vdrList(d)));
 
    const $disks = renderDisks(d.vdrs);
 

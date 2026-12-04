@@ -281,7 +281,7 @@ function eventCard(e) {
 
    const $time = $('<div class="ev-time">').append(
       $('<b>').text(formatTime(e.starttime)), ' – ', formatTime(end) + ' ' + tr.oClock,
-      e.timerid ? $('<span class="badge badge-timer">').attr('title', tr.pages.timer.timerList).html(icon('record')) : null,
+      e.timerid ? $('<span class="badge badge-timer">').attr('title', tr.pages.timer.timerList).html(icon('alarm')) : null,
       doneBadge(e),
       e.tipp ? $('<span class="badge badge-tipp">').text(e.tipp) : null);
 

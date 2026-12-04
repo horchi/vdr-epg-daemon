@@ -371,7 +371,7 @@ function eventBox(e) {
          $('<div class="mag-ev-time">').append(
             $('<b>').text(formatTime(e.starttime)),
             $('<span class="dim">').text(Math.round(e.duration / 60) + ' ' + tr.minutes),
-            e.timerid ? $('<span class="badge badge-timer">').html(icon('record')) : null,
+            e.timerid ? $('<span class="badge badge-timer">').html(icon('alarm')) : null,
             doneBadge(e),
             e.tipp ? $('<span class="badge badge-tipp">').text(e.tipp) : null,
             e.numrating ? $('<span class="rate">').addClass('rate' + e.numrating) : null),

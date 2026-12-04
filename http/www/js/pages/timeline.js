@@ -406,7 +406,7 @@ function eventBox(e) {
       .append($('<div class="tl-ev-in">').append(          // sticky – stays visible if the event starts left of the view
          $('<div class="tl-ev-line">').append(
             $('<b class="tl-ev-time">').text(formatTime(e.starttime)),
-            e.timerid ? $('<span class="badge badge-timer">').html(icon('record')) : null,
+            e.timerid ? $('<span class="badge badge-timer">').html(icon('alarm')) : null,
             doneBadge(e),
             e.tipp ? $('<span class="badge badge-tipp">').text(e.tipp) : null,
             $('<span class="tl-ev-title">').text(e.title)),
