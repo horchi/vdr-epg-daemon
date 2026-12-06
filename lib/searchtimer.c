@@ -1915,8 +1915,6 @@ int cSearchTimer::checkTimerConflicts(std::string& mailBody)
 
 int cSearchTimer::getUsedTransponderAt(time_t lStartTime, time_t lEndTime, std::string& mailPart)
 {
-   char buf[1024+TB];
-
    if (checkConnection() != success)
       return fail;
 
@@ -1965,23 +1963,21 @@ int cSearchTimer::getUsedTransponderAt(time_t lStartTime, time_t lEndTime, std::
       {
          tell(eloDetail, "TCC: found (%ld) '%s'", (*li).id, (*li).file.c_str());
 
-         sprintf(buf,
-                 "<tr>"
-                 "<td style=\"text-align:left;vertical-align:top;white-space:nowrap;padding:3px 2px;\"><div>%s</div></td>"
-                 "<td style=\"text-align:left;vertical-align:top;white-space:nowrap;padding:3px 2px;\"><div>%s</div></td>"
-                 "<td style=\"text-align:left;vertical-align:top;white-space:nowrap;padding:3px 2px;\"><div>%ld</div></td>"
-                 "<td style=\"text-align:left;vertical-align:top;white-space:nowrap;padding:3px 2px;\"><div>%s</div></td>"
-                 "<td style=\"text-align:right;vertical-align:top;white-space:nowrap;padding:3px 2px;\"><div>%s</div></td>"
-                 "<td style=\"text-align:right;vertical-align:top;white-space:nowrap;padding:3px 2px;\"><div>%s</div></td>"
-                 "</tr>",
-                 it->first.c_str(),
-                 (*li).channel.c_str(),
-                 (*li).id,
-                 (*li).file.c_str(),
-                 hhmm2pTime((*li).begin).c_str(),
-                 hhmm2pTime((*li).end).c_str());
+         // built as std::string - the timer file has no length limit, a fixed buffer
+         //   overflowed with long file names and crashed epgd
 
-         mailPart += buf;
+         const std::string tdLeft = "<td style=\"text-align:left;vertical-align:top;white-space:nowrap;padding:3px 2px;\"><div>";
+         const std::string tdRight = "<td style=\"text-align:right;vertical-align:top;white-space:nowrap;padding:3px 2px;\"><div>";
+         const std::string tdEnd = "</div></td>";
+
+         mailPart += "<tr>"
+            + tdLeft + it->first + tdEnd
+            + tdLeft + (*li).channel + tdEnd
+            + tdLeft + std::to_string((*li).id) + tdEnd
+            + tdLeft + (*li).file + tdEnd
+            + tdRight + hhmm2pTime((*li).begin) + tdEnd
+            + tdRight + hhmm2pTime((*li).end) + tdEnd
+            + "</tr>";
       }
    }
 
