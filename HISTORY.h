@@ -4,7 +4,7 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.26"
+#define _VERSION     "1.4.27"
 #define VERSION_DATE "06.12.2026"
 #define DB_API       8
 
@@ -16,6 +16,10 @@
 
 /*
  * ------------------------------------
+
+2026-12-06: version 1.4.27 (horchi)
+   - Bugfix: webif live player, restart no longer stopped by an outdated keep-alive answer
+   - Bugfix: live TV, interlaced channels copied instead of encoded after an incomplete probe (buffer append error)
 
 2026-12-06: version 1.4.26 (horchi)
    - Bugfix: Fixed make dependencies

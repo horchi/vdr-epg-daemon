@@ -399,18 +399,23 @@ export async function playLive(e) {
    //   without request), notice the end of the stream (e.g. tuner needed by a recording)
 
    const keepAlive = setInterval(async () => {
-      if (!session)
+      const id = session;
+
+      if (!id)
          return;
 
       try {
-         const st = await get('data/rechlsstate?id=' + session);
+         const st = await get('data/rechlsstate?id=' + id);
+
+         if (id !== session)                       // restarted meanwhile -> answer of the old session
+            return;
 
          if (!st.running && !closed)
             message('Der Live-Stream wurde beendet (z.B. Tuner für eine Aufnahme gebraucht) – ' +
                     'mit »● Live« neu starten.', true);
       }
       catch (err) {
-         if (err.status === 404 && !closed) {      // session gone (e.g. epghttpd restarted)
+         if (err.status === 404 && !closed && id === session) {      // session gone (e.g. epghttpd restarted)
             session = null;
             message('Der Live-Stream wurde beendet (epghttpd neu gestartet?) – mit »● Live« neu starten.', true);
          }

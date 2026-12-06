@@ -1009,7 +1009,7 @@ static const char* liveScript =
    "      [ \"${n:-0}\" -gt 0 ] || idr=0\n"
    "   fi\n"
    "   info=\"codec_name=$video|width=$(val width \"$probe\")|height=$(val height \"$probe\")|field_order=$field|idr=$idr\"\n"
-   "   printf '%s\\n' \"$info\" > \"$cache.$$\" && mv \"$cache.$$\" \"$cache\"\n"
+   "   [ \"$(val height \"$probe\")\" -gt 0 ] 2>/dev/null && printf '%s\\n' \"$info\" > \"$cache.$$\" && mv \"$cache.$$\" \"$cache\"\n"
    "fi\n"
    "video=$(val codec_name \"$info\"); width=$(val width \"$info\"); height=$(val height \"$info\")\n"
    "field=$(val field_order \"$info\"); idr=$(val idr \"$info\")\n"
@@ -1017,7 +1017,7 @@ static const char* liveScript =
    "case \"$video\" in\n"
    "   h264)       case \"$field\" in\n"
    "                  progressive) [ \"$idr\" = 0 ] && mode=encode ;;\n"
-   "                  unknown|'')  [ \"${height:-0}\" -ge 1080 ] && mode=encode ;;\n"
+   "                  unknown|'')  [ \"${height:-0}\" -ge 1080 ] || [ \"${height:-0}\" -le 0 ] && mode=encode ;;\n"
    "                  *)           mode=encode ;;\n"
    "               esac ;;\n"
    "   mpeg2video) mode=encode ;;\n"
@@ -1207,7 +1207,7 @@ int cEpgHttpd::doRecHlsState(MHD_Connection* tcp, json_t* obj)
             json_object_set_new(obj, "host", json_string(getHostName()));
             const std::string& field = probe["fieldorder"];
             int interlaced = field != "progressive" && ((field != "unknown" && !field.empty())
-                                                        || atoi(probe["height"].c_str()) >= 1080);    // as liveScript
+                                                        || atoi(probe["height"].c_str()) >= 1080 || atoi(probe["height"].c_str()) <= 0);    // as liveScript
             const char* reason = encodingReason(probe["video"], interlaced, probe["idr"] == "0");
 
             json_object_set_new(obj, "neededfor", json_string(reason));
