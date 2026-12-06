@@ -1906,10 +1906,17 @@ int cEpgd::updateSearchTimers(int force, const char* reason)
 
    hits += search->checkTimers();
 
-   // update searchtimers
+   // update searchtimers, all if a timer was rejected -> the search timer may find the moved event
+
+   if (search->hasRejectedTimers())
+      force = yes;
 
    hits += search->updateSearchTimers(force, reason);
    searchTimerTrigger = false;
+
+   // report the rejected timers which are not replaced by the search timer run
+
+   search->reportRejectedTimers();
 
    if (hits)
       triggerVdrs("TIMERJOB", "epg2vdr");

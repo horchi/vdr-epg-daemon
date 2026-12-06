@@ -776,12 +776,21 @@ int cSearchTimer::checkTimers()
       {
          if (aid != na)
          {
-            parent->message(0, 'W', "EPGD: Timer action", "Event (%ld) '%s' of timer (%ld) '%s' / autotimer (%ld) "
-                            "not found; timer rejected!",
-                            timerDb->getIntValue("EVENTID"), useeventsDb->getStrValue("TITLE"),
-                            timerDb->getIntValue("ID"), timerDb->getStrValue("FILE"), aid);
+            // the provider may have moved the broadcast (new event id, other start time),
+            //   remember the timer, reportRejectedTimers() tells after the search timer run
+            //   if it's replaced by a new one
 
-            // store the reason at the done entry (shown in the web front end)
+            RejectedTimer rejected;
+
+            rejected.timerId = timerDb->getIntValue("ID");
+            rejected.eventId = timerDb->getIntValue("EVENTID");
+            rejected.autotimerId = aid;
+            rejected.autotimerName = searchtimerDb->getStrValue("NAME");
+            rejected.file = timerDb->getStrValue("FILE");
+
+            // store the reason at the done entry (shown in the web front end) and mark it as
+            //   'J'rejected right now (not first by the VDR) to permit the search timer to
+            //   create the timer for the moved event in this run already
 
             if (!timerDb->getValue("DONEID")->isNull())
             {
@@ -790,13 +799,23 @@ int cSearchTimer::checkTimers()
 
                if (timersDoneDb->find())
                {
-                  timersDoneDb->getValue("INFO")->sPrintf("Event (%ld) not found in EPG anymore, timer (%ld) of search timer (%ld) rejected",
+                  rejected.compTitle = timersDoneDb->getStrValue("COMPTITLE");
+                  rejected.compShortText = timersDoneDb->getStrValue("COMPSHORTTEXT");
+
+                  if (!timersDoneDb->hasCharValue("STATE", tdsTimerDeleted))
+                     timersDoneDb->setCharValue("STATE", tdsTimerRejected);
+
+                  timersDoneDb->getValue("INFO")->sPrintf("Event (%ld) no longer in the EPG (moved or cancelled), timer (%ld) of search timer (%ld) removed",
                                                           timerDb->getIntValue("EVENTID"), timerDb->getIntValue("ID"), aid);
                   timersDoneDb->update();
                }
 
                timersDoneDb->reset();
             }
+
+            rejectedTimers.push_back(rejected);
+            tell(eloInfo, "Info: Event (%ld) of timer (%ld) '%s' no longer in the EPG, removing timer",
+                 rejected.eventId, rejected.timerId, rejected.file.c_str());
 
             modifyTimer(timerDb, taReject);
             count++;
@@ -1621,9 +1640,68 @@ int cSearchTimer::createTimer(int id)
          timerDb->setValue("DONEID", doneid);
          timerDb->update();
       }
+
+      checkReplacedTimer(timerid, timerRow.getStrValue("FILE"), channelname);
    }
 
    return status;
+}
+
+//***************************************************************************
+// Check Replaced Timer
+//  - is the new timer (created for the event in useeventsDb) the replacement
+//    of a timer rejected by checkTimers() (same search timer and broadcast)?
+//***************************************************************************
+
+int cSearchTimer::checkReplacedTimer(int newTimerId, const char* file, const char* channelname)
+{
+   const char* compTitle = useeventsDb->getStrValue("COMPTITLE");
+   const char* compShortText = useeventsDb->getStrValue("COMPSHORTTEXT");
+
+   for (auto it = rejectedTimers.begin(); it != rejectedTimers.end(); ++it)
+   {
+      if (it->autotimerId != searchtimerDb->getIntValue("ID"))
+         continue;
+
+      bool sameFile = !isEmpty(file) && it->file == file;
+      bool sameEvent = !it->compShortText.empty() && it->compTitle == compTitle && it->compShortText == compShortText;
+
+      if (!sameFile && !sameEvent)
+         continue;
+
+      parent->message(0, 'I', "EPGD: Timer action", "Broadcast '%s' moved by the EPG provider to %s on '%s', "
+                      "timer (%ld) replaced by timer (%d) of search timer '%s' (%ld)",
+                      it->file.c_str(), l2pTime(useeventsDb->getIntValue("STARTTIME")).c_str(), channelname,
+                      it->timerId, newTimerId, it->autotimerName.c_str(), it->autotimerId);
+
+      rejectedTimers.erase(it);
+
+      return yes;
+   }
+
+   return no;
+}
+
+//***************************************************************************
+// Report Rejected Timers
+//  - called after the search timer run, the not replaced ones are lost
+//***************************************************************************
+
+int cSearchTimer::reportRejectedTimers()
+{
+   int count {0};
+
+   for (const auto& r : rejectedTimers)
+   {
+      parent->message(0, 'W', "EPGD: Timer action", "Timer (%ld) '%s' removed, its event (%ld) is no longer in the EPG "
+                      "and search timer '%s' (%ld) found no replacement (broadcast cancelled?)",
+                      r.timerId, r.file.c_str(), r.eventId, r.autotimerName.c_str(), r.autotimerId);
+      count++;
+   }
+
+   rejectedTimers.clear();
+
+   return count;
 }
 
 //***************************************************************************

@@ -157,7 +157,9 @@ series.o		    :  series.c      	 $(HEADER) series.h
 svdrpclient.o   :  svdrpclient.c 	 $(HEADER) svdrpclient.h
 update.o        :  update.c      	 $(HEADER)
 plugin.o        :  plugin.c      	 $(HEADER)
+epgdconfig.o    :  epgdconfig.c  	 $(HEADER) epgdconfig.h
 httpd.o         :  httpd.c       	 $(HEADER) httpd.h
+webstore.o      :  webstore.c    	 $(HEADER) httpd.h
 webdo.o         :  webdo.c       	 $(HEADER) httpd.h
 webauth.o       :  webauth.c       	 $(HEADER) httpd.h
 webtools.o      :  webtools.c    	 $(HEADER) httpd.h

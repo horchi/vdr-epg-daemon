@@ -4,8 +4,8 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.25"
-#define VERSION_DATE "02.12.2026"
+#define _VERSION     "1.4.26"
+#define VERSION_DATE "06.12.2026"
 #define DB_API       8
 
 #ifdef GIT_REV
@@ -16,6 +16,10 @@
 
 /*
  * ------------------------------------
+
+2026-12-06: version 1.4.26 (horchi)
+   - Bugfix: Fixed make dependencies
+   - Change: search timer, message about a moved broadcast only after the search timer run
 
 2026-12-02: version 1.4.25 (horchi)
    - Change: http keep-alive, keep the connection to speedup communication

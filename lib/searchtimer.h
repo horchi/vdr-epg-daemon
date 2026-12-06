@@ -8,6 +8,9 @@
 #ifndef __SEARCHTIMER_H
 #define __SEARCHTIMER_H
 
+#include <list>
+#include <string>
+
 #include "common.h"
 #include "configuration.h"
 #include "db.h"
@@ -36,6 +39,8 @@ class cSearchTimer
       int modified();  // check if a search timer is modified by user
       int updateSearchTimers(int force = yes, const char* reason = "");
       int checkTimers();
+      int hasRejectedTimers() { return !rejectedTimers.empty(); }
+      int reportRejectedTimers();
 
       int getSearchMatches(cDbRow* searchTimer, json_t* obj, int start = 0, int max = na, int hideDone = no);
       int getDoneFor(cDbRow* searchTimer, cDbRow* useevent, json_t* obj);
@@ -58,6 +63,24 @@ class cSearchTimer
          int count;
          std::list<cTccTimerData> timers;
       };
+
+      // timers rejected by checkTimers() since their event is no longer in the EPG,
+      //   reported after the search timer run (replaced or not)
+
+      struct RejectedTimer
+      {
+         long timerId {0};
+         long eventId {0};
+         long autotimerId {0};
+         std::string autotimerName;
+         std::string file;
+         std::string compTitle;
+         std::string compShortText;
+      };
+
+      std::list<RejectedTimer> rejectedTimers;
+
+      int checkReplacedTimer(int newTimerId, const char* file, const char* channelname);
 
       cDbStatement* prepareSearchStatement(cDbRow* searchTimer);
       int matchCriterias(cDbRow* searchTimer, cDbRow* event);
