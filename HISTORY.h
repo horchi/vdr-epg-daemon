@@ -4,8 +4,8 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.27"
-#define VERSION_DATE "06.12.2026"
+#define _VERSION     "1.4.28"
+#define VERSION_DATE "07.12.2026"
 #define DB_API       8
 
 #ifdef GIT_REV
@@ -16,6 +16,9 @@
 
 /*
  * ------------------------------------
+
+2026-12-07: version 1.4.28 (horchi)
+   - Change: webif remote control, name of the VDR passed to fb.html of osd2web
 
 2026-12-06: version 1.4.27 (horchi)
    - Bugfix: webif live player, restart no longer stopped by an outdated keep-alive answer

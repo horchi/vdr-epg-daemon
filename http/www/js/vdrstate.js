@@ -114,6 +114,9 @@ function openRemote(v, url) {
    dialog({
       title: 'Fernbedienung – ' + (v.name || v.ip),
       cls: 'dlg-remote',
-      content: $('<iframe class="remote-frame" allow="fullscreen">').attr('src', url).attr('title', 'Fernbedienung')
+      // behind the proxy fb.html would show the host of epghttpd -> name of the VDR as parameter
+
+      content: $('<iframe class="remote-frame" allow="fullscreen">')
+         .attr('src', url + '?name=' + encodeURIComponent(v.name || v.ip)).attr('title', 'Fernbedienung')
    });
 }
