@@ -255,6 +255,10 @@ int cEpisodeFile::storeToTable(cDbTable* episodeDb, cDbTable* eventsDb, const cL
       episodeDb->setValue("PARTS", se < maxSeasons ? seasons[se] : 0);
       episodeDb->setValue("NUMBER", no);
 
+      // the optional columns are reset if missing in the file, otherwise
+      // the values of an existing row (loaded by find()) would survive
+      // after they were removed at eplists
+
       if (!isEmpty(shortName))
       {
          std::string comp;
@@ -264,27 +268,40 @@ int cEpisodeFile::storeToTable(cDbTable* episodeDb, cDbTable* eventsDb, const cL
          episodeDb->setValue("SHORTNAME", shortName);
          episodeDb->setValue("COMPSHORTNAME", comp.c_str());
       }
+      else
+      {
+         episodeDb->getValue("SHORTNAME")->setNull();
+         episodeDb->getValue("COMPSHORTNAME")->setNull();
+      }
 
       if (!isEmpty(comment))
          episodeDb->setValue("COMMENT", comment);
+      else
+         episodeDb->getValue("COMMENT")->setNull();
 
       if (!isEmpty(ex1) && !isEmpty(col1Name))
       {
          sprintf(ex, "%.20s: %.220s", col1Name, ex1);
          episodeDb->setValue("EXTRACOL1", ex);
       }
+      else
+         episodeDb->getValue("EXTRACOL1")->setNull();
 
       if (!isEmpty(ex2) && !isEmpty(col2Name))
       {
          sprintf(ex, "%.20s: %.220s", col2Name, ex2);
          episodeDb->setValue("EXTRACOL2", ex);
       }
+      else
+         episodeDb->getValue("EXTRACOL2")->setNull();
 
       if (!isEmpty(ex3) && !isEmpty(col3Name))
       {
          sprintf(ex, "%.20s: %.220s", col3Name, ex3);
          episodeDb->setValue("EXTRACOL3", ex);
       }
+      else
+         episodeDb->getValue("EXTRACOL3")->setNull();
 
       if (!found || episodeDb->getChanges())
          episodeDb->setCharValue("STATE", esChanged);
