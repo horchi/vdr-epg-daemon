@@ -9,6 +9,8 @@
 #include <locale.h>
 #include <zlib.h>
 
+#include <algorithm>
+
 #include "epgd.h"
 
 //***************************************************************************
@@ -32,6 +34,66 @@ int getSpecial(const char* line, const char* item, char* content, int max, int* 
    }
 
    return fail;
+}
+
+//***************************************************************************
+// Split Columns
+//***************************************************************************
+
+// split an episode line at each tab, an empty column results in an empty
+// string - sscanf() can't be used here since a '\t' in its format skips
+// all whitespace (also several tabs) and %[^\t] doesn't match an empty column
+
+void splitColumns(const char* line, std::vector<std::string>& columns)
+{
+   const char* p = line;
+
+   columns.clear();
+
+   while (true)
+   {
+      const char* e = strchr(p, '\t');
+      size_t len = e ? (size_t)(e - p) : strlen(p);
+
+      while (len && *p == ' ')    // skip leading blanks like sscanf() does
+      {
+         p++;
+         len--;
+      }
+
+      columns.push_back(std::string(p, len));
+
+      if (!e)
+         break;
+
+      p = e + 1;
+   }
+}
+
+//***************************************************************************
+// To Int
+//***************************************************************************
+
+// the column has to be a number, followed by blanks only
+
+int toInt(const std::string& column, int& value)
+{
+   const char* s = column.c_str();
+   char* end {};
+   long v = strtol(s, &end, 10);
+
+   if (end == s)
+      return fail;
+
+   while (*end == ' ')
+      end++;
+
+   if (*end)
+      return fail;
+
+   value = (int)v;
+
+   return success;
 }
 
 //***************************************************************************
@@ -189,46 +251,32 @@ int cEpisodeFile::storeToTable(cDbTable* episodeDb, cDbTable* eventsDb, const cL
 
       // get lines like:
       //    "01<tab>1<tab>1<tab>Schatten der Vergangenheit<tab>[extcol1<tab>[extcol2<tab>[extcol3]]][<tab>#comment]<tab>"
+      // an extra column may be empty or missing at the end of the line
 
-      switch (exColCount)
+      const int exCols {std::min(exColCount, 3)};
+      char* exValues[] = { ex1, ex2, ex3 };
+      std::vector<std::string> columns;
+
+      splitColumns(line, columns);
+
+      if (columns.size() < 4 || columns[3].empty()
+          || toInt(columns[0], se) != success
+          || toInt(columns[1], ep) != success
+          || toInt(columns[2], no) != success)
       {
-         case 0:
-         {
-            if (sscanf(line, "%d\t%d\t%d\t%200[^\t\n]\t%200[^\t\n]", &se, &ep, &no, partName, comment) < 4)
-            {
-               tell(eloWarning, "CONSTABEL: Warning: (%s) Got invalid episode line [%s], at least 4 columns expected", name.c_str(), line);
-               continue;
-            }
-            break;
-         }
-         case 1:
-         {
-            if (sscanf(line, "%d\t%d\t%d\t%200[^\t\n]\t%250[^\t\n]\t%200[^\t\n]", &se, &ep, &no, partName, ex1, comment) < 5)
-            {
-               tell(eloWarning, "CONSTABEL: Warning: (%s) Got invalid episode line [%s], at least 5 columns expected", name.c_str(), line);
-               continue;
-            }
-            break;
-         }
-         case 2:
-         {
-            if (sscanf(line, "%d\t%d\t%d\t%200[^\t\n]\t%250[^\t\n]\t%250[^\t\n]\t%200[^\t\n]", &se, &ep, &no, partName, ex1, ex2, comment) < 6)
-            {
-               tell(eloWarning, "CONSTABEL: Warning: (%s) Got invalid episode line [%s], at least 6 columns expected", name.c_str(), line);
-               continue;
-            }
-            break;
-         }
-         case 3:
-         {
-            if (sscanf(line, "%d\t%d\t%d\t%200[^\t\n]\t%250[^\t\n]\t%250[^\t\n]\t%250[^\t\n]\t%200[^\t\n]", &se, &ep, &no, partName, ex1, ex2, ex3, comment) < 7)
-            {
-               tell(eloWarning, "CONSTABEL: Warning: (%s) Got invalid episode line [%s], at least 7 columns expected", name.c_str(), line);
-               continue;
-            }
-            break;
-         }
+         tell(eloWarning, "CONSTABEL: Warning: (%s) Got invalid episode line [%s], expected season, episode, number and title", name.c_str(), line);
+         continue;
       }
+
+      if (columns.size() < (size_t)(4 + exCols + 1))
+         columns.resize(4 + exCols + 1);              // missing columns at the end are empty
+
+      snprintf(partName, sizeof(partName), "%s", columns[3].c_str());
+
+      for (int i = 0; i < exCols; i++)
+         snprintf(exValues[i], sizeof(ex1), "%s", columns[4 + i].c_str());   // ex1..ex3 have the same size
+
+      snprintf(comment, sizeof(comment), "%s", columns[4 + exCols].c_str());
 
       partNameComp = partName;
       prepareCompressed(partNameComp);
