@@ -289,6 +289,9 @@ function channelsTab($body) {
    const regrouped = state.channelsRegrouped;
    dirty = regrouped;
 
+   const $regrouped = $('<p class="ch-regrouped">').append(icon('info'),
+      $('<span>').text('Die Kanäle wurden nach ihren Gruppen geordnet, innerhalb der Gruppen in der bisherigen Reihenfolge. Zum Übernehmen speichern.')).toggle(regrouped);
+
    const $filter = $('<input type="search" class="input" placeholder="Filter (Name, Gruppe oder ID) …">').on('input', renderList);
    const $count = $('<span class="dim">');
    const $list = $('<ol class="ch-list">');
@@ -301,8 +304,7 @@ function channelsTab($body) {
 
    $body.append(
       helpLink('optChannels'),
-      regrouped ? $('<p class="ch-regrouped">').append(icon('info'),
-         $('<span>').text('Die Kanäle wurden nach ihren Gruppen geordnet, innerhalb der Gruppen in der bisherigen Reihenfolge. Zum Übernehmen speichern.')) : null,
+      $regrouped,
       stickyBar($('<div class="toolbar">').append($filter, $count, $menu)),
       $('<div class="ch-layout">').append($list, $refBox),
       saveBar(save));
@@ -523,13 +525,15 @@ function channelsTab($body) {
          if (res.result && res.result.state != 200) throw new Error(res.result.message);
          toast(tr.dataSaved);
          dirty = false;
-         $body.find('.ch-regrouped').remove();
+         $regrouped.hide();
          await loadChannels();
 
-         // show the reloaded data, name and group of channels added meanwhile
-         //   may have been taken from the VDR by the epg2vdr master in between
+         // show the reloaded data: name and group may have been set by the epg2vdr master in the meantime,
+         //   a channel which got its group that way is moved into it by loadChannels -> ask to save again
 
          rows = buildRows();
+         dirty = state.channelsRegrouped;
+         $regrouped.toggle(dirty);
          renderList();
       }
       catch (e) { toastError(e); }
