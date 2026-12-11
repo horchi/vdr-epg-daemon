@@ -279,10 +279,7 @@ function appearanceCard() {
 
 function channelsTab($body) {
    const trc = tr.pages.editChannels;
-   let rows = state.channelOrder.map((id) => {
-      const c = state.channels[id];
-      return { id, name: c.name || '', group: c.group || '', visible: c.visible ?? 1, sources: c.sources || {} };
-   });
+   let rows = buildRows();
    let ref = null;           // reference list [{ id, name }]
    let dirty = false;
 
@@ -309,6 +306,13 @@ function channelsTab($body) {
       stickyBar($('<div class="toolbar">').append($filter, $count, $menu)),
       $('<div class="ch-layout">').append($list, $refBox),
       saveBar(save));
+
+   function buildRows() {
+      return state.channelOrder.map((id) => {
+         const c = state.channels[id];
+         return { id, name: c.name || '', group: c.group || '', visible: c.visible ?? 1, sources: c.sources || {} };
+      });
+   }
 
    function filtered() {
       const f = $filter.val().toLowerCase().trim();
@@ -521,6 +525,12 @@ function channelsTab($body) {
          dirty = false;
          $body.find('.ch-regrouped').remove();
          await loadChannels();
+
+         // show the reloaded data, name and group of channels added meanwhile
+         //   may have been taken from the VDR by the epg2vdr master in between
+
+         rows = buildRows();
+         renderList();
       }
       catch (e) { toastError(e); }
    }
