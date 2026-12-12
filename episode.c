@@ -46,14 +46,14 @@ int getSpecial(const char* line, const char* item, char* content, int max, int* 
 
 void splitColumns(const char* line, std::vector<std::string>& columns)
 {
-   const char* p = line;
+   const char* p {line};
 
    columns.clear();
 
    while (true)
    {
-      const char* e = strchr(p, '\t');
-      size_t len = e ? (size_t)(e - p) : strlen(p);
+      const char* e {strchr(p, '\t')};
+      size_t len {e ? (size_t)(e - p) : strlen(p)};
 
       while (len && *p == ' ')    // skip leading blanks like sscanf() does
       {
@@ -78,9 +78,9 @@ void splitColumns(const char* line, std::vector<std::string>& columns)
 
 int toInt(const std::string& column, int& value)
 {
-   const char* s = column.c_str();
+   const char* s {column.c_str()};
    char* end {};
-   long v = strtol(s, &end, 10);
+   long v {strtol(s, &end, 10)};
 
    if (end == s)
       return fail;
@@ -254,7 +254,7 @@ int cEpisodeFile::storeToTable(cDbTable* episodeDb, cDbTable* eventsDb, const cL
       // an extra column may be empty or missing at the end of the line
 
       const int exCols {std::min(exColCount, 3)};
-      char* exValues[] = { ex1, ex2, ex3 };
+      char* exValues[] { ex1, ex2, ex3 };
       std::vector<std::string> columns;
 
       splitColumns(line, columns);

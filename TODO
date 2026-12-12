@@ -15,6 +15,35 @@ Erste Spalte 'Backend', Zweite Spalte 'Frontend'
 ++ Halbautomatischer Abgleich mit yavdr channel Quelle
 ++ channlemap im web bearbeiten (Auswahl pro User ermöglichen)
 
+++ Kanalliste zentral pflegen und per epg2vdr an die VDRs ausrollen (Plugin-API, nicht SVDRP/channels.conf)
+   Datenmodell (epg.dat, DB_API erhöhen):
+    - Tabelle channellist: POS (Primary), TYPE ('G' Gruppe / 'C' Kanal), CHANNELID, NAME, NUMBER ('@n' der Gruppe),
+      DATA (komplette channels.conf Zeile)
+    - parameters epgd/channelListVersion (Zeitstempel, wird beim Ausrollen gesetzt)
+    - vdrs: CHANNELSYNC (Bitmaske, je VDR wählbar: 1 ergänzen + updaten, 2 sortieren, 4 löschen),
+      CHANNELLISTVER (angewendete Version), CHANNELSYNCSTATE (Ergebnis/Warnungen)
+   epg2vdr:
+    - SVDRP CHANNELSREAD: eigene Liste (ToText) in channellist schreiben -> Ausgangsbasis, ersetzt eingefügte Referenzliste
+    - SVDRP CHANNELS + Prüfung alle 5 Min./nach Reconnect: applyChannelList() wenn CHANNELSYNC und neue Version
+    - Ablauf: Liste außerhalb Lock lesen, channels.conf.epg2vdr.bak, GetTimersRead() dann GetChannelsWrite() mit Timeout,
+      Abgleich über Kanal-ID, neu verketten per cList::Del(ch, false) + Add (Objekte bleiben -> Timer-Zeiger gültig),
+      ReNumber(), SetModifiedByUser(), SetModified(), laufenden Kanal wie CmdMOVC nachführen (SwitchTo / SetCurrentChannel)
+    - ergänzen + updaten: fehlende Kanäle per Parse(DATA) + HasUniqueChannelID anlegen, bestehende mit DATA aktualisieren
+    - sortieren: Reihenfolge und Gruppen(trenner) der Liste, Trenner mit gleichem Namen wiederverwenden, ungenutzte entfernen
+    - löschen: nur Kanäle deren Quelle in der Liste vorkommt; nicht bei Timer-Nutzung (Timers->UsesChannel) und nicht
+      den laufenden Kanal -> aufschieben; Schutzgrenze (z.B. > 25% -> nicht löschen, nur Status), leere Liste nie anwenden
+    - nicht in der Liste (andere Quelle, vom VDR selbst angelegt bei UpdateChannels >= 4, aufgeschoben):
+      ans Ende in die Gruppe 'Lokal'
+    - Ergebnis in CHANNELSYNCSTATE (ergänzt/aktualisiert/gelöscht/aufgeschoben/unbekannt), Warnung bei UpdateChannels >= 4
+   WEBIF:
+    - Kanäle-Seite (bestehende Sortierung): zusätzlich Gruppen verschieben/anlegen/umbenennen/löschen,
+      Kanal in andere Gruppe, 'Vom VDR übernehmen' (CHANNELSREAD an Master)
+    - /data/save-channellist (umConfigEdit): speichern, channelListVersion setzen, triggerVdrs("CHANNELS", "epg2vdr")
+    - VDRs-Seite: CHANNELSYNC Optionen je VDR, angewendete Version und CHANNELSYNCSTATE
+   Sortierung: nur eine, die der Kanäle-Seite im WEBIF (gilt für alle User) - sie wird ausgerollt,
+      speichern schreibt channelmap.ORDER und channellist gemeinsam
+   Schritte: 1. Schema + CHANNELSREAD, 2. applyChannelList sortieren, 3. WEBIF, 4. ergänzen/updaten, 5. löschen
+
 ++ WEBIF Seite zum bearbeiten der Aufnahmen (Name, Genre, Category, Serien-Titel, User-ScrapIDs)
    Bearbeitung auch in Gruppen also mit einem Dialog für alle ausgewählten, für ganze Folgen einer Serie oder Staffel
     -> klären, wie wird das zu den Aufzeichnungen auf der Platte asugerollt
