@@ -901,6 +901,7 @@ int cEpgHttpd::initDb()
    selectAllTimer->bind(useeventsDb, "GENRE", cDBS::bndOut, ", ");
    selectAllTimer->bind(useeventsDb, "TIPP", cDBS::bndOut, ", ");
    selectAllTimer->bind(useeventsDb, "NUMRATING", cDBS::bndOut, ", ");
+   selectAllTimer->bind(useeventsDb, "DURATION", cDBS::bndOut, ", ");
    selectAllTimer->clrBindPrefix();
    selectAllTimer->build(" from %s t left outer join %s e",
                          timerDb->TableName(), "eventsviewplain");

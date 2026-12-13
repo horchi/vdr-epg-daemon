@@ -10,6 +10,7 @@
 #include <dirent.h>
 #include <unistd.h>
 #include <inttypes.h>
+#include <set>
 #include <locale.h>
 #include <stdio.h>
 #include <signal.h>
@@ -1580,6 +1581,7 @@ void cEpgd::loop()
    time_t lastUpdCheckAt {0};
    time_t lastRecCheckAt {0};
    time_t lastTccCheckAt {0};
+   time_t lastWakeupCheckAt {0};
 
    shutdown = false;
 
@@ -1649,6 +1651,14 @@ void cEpgd::loop()
 
             if (search->checkTimerConflicts(mailBody) > 0)
                sendTccMail(mailBody);
+         }
+
+         // all 5 minutes check the 'not assumed' timers, wakeup their VDR if necessary
+
+         if (!doShutDown() && lastWakeupCheckAt < time(0) - 5*tmeSecondsPerMinute)
+         {
+            lastWakeupCheckAt = time(0);
+            wakeupVdrsForTimers();
          }
 
          // --------
@@ -1921,31 +1931,62 @@ int cEpgd::updateSearchTimers(int force, const char* reason)
    if (hits)
       triggerVdrs("TIMERJOB", "epg2vdr");
 
-   // check 'not assumed' timers and wakeup VDR if necessary
+   return done;
+}
+
+//***************************************************************************
+// Wakeup VDRs For Timers
+//   - check 'not assumed' timers and wakeup their VDR to permit the takeover
+//***************************************************************************
+
+int cEpgd::wakeupVdrsForTimers()
+{
+   std::set<std::string> woken;
 
    timerDb->clear();
 
    for (int f = selectNotAssumedTimers->find(); f; f = selectNotAssumedTimers->fetch())
    {
+      if (timerDb->hasValue("VDRUUID", "any") || timerDb->hasCharValue("TYPE", ttView))
+         continue;
+
       // timer should start in the next 'WAKEUPHOURS' hours (not set -> 48, 0 -> no wakeup)
 
       int hours = timerDb->getValue("WAKEUPHOURS")->isNull() ? 48 : timerDb->getIntValue("WAKEUPHOURS");
 
-      if (hours > 0 && timerDb->getIntValue("_STARTTIME") < time(0) + hours*tmeSecondsPerHour)
-      {
-         if (!timerDb->hasValue("VDRUUID", "any") && !timerDb->hasCharValue("TYPE", ttView))
-         {
-            tell(eloInfo, "Info: Timer (%ld) for '%s' start in the next %d hours, "
-                 "try to wakeup VDR to permit takeover",
-                 timerDb->getIntValue("ID"),
-                 timerDb->getStrValue("FILE"), hours);
+      if (hours <= 0)
+         continue;
 
-            wakeupVdr(timerDb->getStrValue("VDRUUID"));
-         }
+      // start time: DAY + STARTTIME (HHMM) of manual timers, else the start of the event
+      //   (event based timers of the web frontend get DAY/STARTTIME first by the VDR)
+
+      time_t startTime {0};
+
+      if (!timerDb->getValue("DAY")->isNull() && !timerDb->getValue("STARTTIME")->isNull())
+      {
+         int hhmm = timerDb->getIntValue("STARTTIME");
+         startTime = timerDb->getIntValue("DAY") + hhmm / 100 * tmeSecondsPerHour + hhmm % 100 * tmeSecondsPerMinute;
       }
+      else if (!timerDb->getValue("EVTSTARTTIME")->isNull())
+         startTime = timerDb->getIntValue("EVTSTARTTIME");
+
+      if (startTime && startTime > time(0) + hours*tmeSecondsPerHour)
+         continue;
+
+      if (woken.count(timerDb->getStrValue("VDRUUID")))
+         continue;
+
+      tell(eloInfo, "Info: Timer (%ld) for '%s' start in the next %d hours, "
+           "try to wakeup VDR to permit takeover",
+           timerDb->getIntValue("ID"), timerDb->getStrValue("FILE"), hours);
+
+      woken.insert(timerDb->getStrValue("VDRUUID"));
    }
 
    selectNotAssumedTimers->freeResult();
+
+   for (const auto& uuid : woken)
+      wakeupVdr(uuid.c_str());
 
    return done;
 }

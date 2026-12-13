@@ -141,6 +141,7 @@ class cEpgd : public cFrame, public cSystemNotification
       void loadEloquence();
 
       int wakeupVdr(const char* uuid);
+      int wakeupVdrsForTimers();
       int triggerVdrs(const char* trg, const char* plug = 0, const char* options = 0);
       int __attribute__ ((format(printf, 5, 6))) message(int level, char type, const char* title, const char* format, ...) override;
       int sendTccMail(const std::string& mailBody);

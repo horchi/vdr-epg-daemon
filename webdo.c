@@ -2103,6 +2103,20 @@ int cEpgHttpd::doTimers(MHD_Connection* tcp, json_t* obj)
             addFieldToJson(oData, timerDb->getValue(def->getField(i)));
       }
 
+      // event based timer not yet assumed by a VDR -> DAY/STARTTIME/ENDTIME are set by the
+      //   VDR first, until then take them from the event
+
+      if (timerDb->getValue("DAY")->isNull() && !timerDb->getValue("EVTSTARTTIME")->isEmpty())
+      {
+         time_t start = timerDb->getIntValue("EVTSTARTTIME");
+
+         json_object_set_new(oData, "day", json_integer(midnightOf(start)));
+         json_object_set_new(oData, "starttime", json_integer(l2hhmm(start)));
+
+         if (!useeventsDb->getValue("USEID")->isNull())
+            json_object_set_new(oData, "endtime", json_integer(l2hhmm(start + useeventsDb->getIntValue("DURATION"))));
+      }
+
       if (!useeventsDb->getValue("USEID")->isNull())
       {
          addFieldToJson(oData, useeventsDb, "TITLE");
