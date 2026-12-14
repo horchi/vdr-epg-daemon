@@ -173,6 +173,9 @@ function profileTab($body) {
 
       const $chFormat = $('<input class="input" placeholder="z.B. HD,SD">').val(val('chFormat'));
       const $timerVdr = select(vdrOpts(true), val('timerDefaultVDRuuid'));
+      const numInput = (name) => $('<input type="number" class="input input-num" min="0" max="99">').val(val(name));
+      const $timerPrio = numInput('timerDefaultPriority');
+      const $timerLife = numInput('timerDefaultLifetime');
       const $mail = $('<input type="email" class="input">').val(val('mailReceiver'));
       const mailTypes = Object.entries(trt.messageTypes).map(([k, l]) => ({ k, cb: checkbox(l, String(val('messageMailTypes')).includes(k)) }));
       const searchAdv = checkbox('Suchoptionen standardmäßig anzeigen', val('searchAdv') == 1);
@@ -184,6 +187,8 @@ function profileTab($body) {
 
       controls.chFormat = () => $chFormat.val();
       controls.timerDefaultVDRuuid = () => $timerVdr.val() || '';
+      controls.timerDefaultPriority = () => $timerPrio.val();
+      controls.timerDefaultLifetime = () => $timerLife.val();
       controls.mailReceiver = () => $mail.val();
       controls.messageMailTypes = () => mailTypes.filter((m) => m.cb.$cb.prop('checked')).map((m) => m.k).join('');
       controls.searchAdv = () => searchAdv.$cb.prop('checked') ? '1' : '0';
@@ -205,7 +210,8 @@ function profileTab($body) {
 
       const labels = {
          startPage: 'Startseite', logoPage: 'Seite hinter dem Logo', quickTimes: 'Schnellzeiten', maxListEntries: 'Max. Einträge',
-         mailReceiver: trp.mailReceiver, chFormat: trt.chFormat
+         mailReceiver: trp.mailReceiver, chFormat: trt.chFormat,
+         timerDefaultPriority: trt.prio, timerDefaultLifetime: trt.lifetime
       };
 
       $body.append($('<div class="settings-grid">').append(
@@ -221,7 +227,8 @@ function profileTab($body) {
             hfield('Constabel-Login', $constabel, 'p_constabelLoginPath')),
          card(tr.pages.timer.timerList,
             ...naming,
-            $('<div class="row">').append(hfield(trt.chFormat, $chFormat, 'p_chFormat', 'grow'), hfield('VDR', $timerVdr, 'p_timerDefaultVDRuuid', 'grow'))),
+            $('<div class="row">').append(hfield(trt.chFormat, $chFormat, 'p_chFormat', 'grow'), hfield('VDR', $timerVdr, 'p_timerDefaultVDRuuid', 'grow')),
+            $('<div class="row">').append(hfield(trt.prio, $timerPrio, 'p_timerDefaultPriority'), hfield(trt.lifetime, $timerLife, 'p_timerDefaultLifetime'))),
          card('Benachrichtigungen',
             hfield(trp.mailReceiver, $('<div class="row row-tight">').append($mail, $mailTest), 'p_mailReceiver'),
             field(trp.sendMessages, $('<div class="check-row">').append(mailTypes.map((m) => m.cb.$el)))),

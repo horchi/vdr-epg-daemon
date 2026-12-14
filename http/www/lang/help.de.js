@@ -440,6 +440,20 @@ export const sections = [
             <h5>VDR für neue Timer</h5>
             <p>Der VDR, der neue Timer aufnimmt. Bei <i>Auto</i> beauftragt epgd einen gerade freien VDR.</p>
          </div>
+         <div id="h_p_timerDefaultPriority" class="help-param">
+            <h5>Priorität für neue Timer und Suchtimer</h5>
+            <p>Die Vorgabe (0-99) beim Anlegen, sie kann im Dialog geändert werden. Bestehende Timer und Suchtimer bleiben
+            unverändert. Leer bedeutet, dass die Standard-Priorität des aufnehmenden VDR gilt.
+            Wird sie bei einem bereits übernommenen Timer geleert, behält er seinen Wert.</p>
+         </div>
+         <div id="h_p_timerDefaultLifetime" class="help-param">
+            <h5>Lebensdauer für neue Timer und Suchtimer</h5>
+            <p>Die Vorgabe in Tagen (0-99) beim Anlegen, sie kann im Dialog geändert werden. Solange die Lebensdauer nicht
+            abgelaufen ist, löscht der VDR die Aufnahme bei Platzmangel nicht; <i>99</i> bedeutet nie löschen, <i>0</i>, dass sie
+            bei Platzmangel sofort gelöscht werden darf.
+            Leer bedeutet, dass die Standard-Lebensdauer des aufnehmenden VDR gilt.
+            Wird sie bei einem bereits übernommenen Timer geleert, behält er seinen Wert.</p>
+         </div>
          <div id="h_p_mailReceiver" class="help-param">
             <h5>E-Mail und Benachrichtigungen</h5>
             <p>An diese Adresse schickt epgd Mails zu den Meldungen der gewählten Arten (Information, Warnung, Fehler,

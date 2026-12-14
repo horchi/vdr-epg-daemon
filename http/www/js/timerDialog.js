@@ -223,6 +223,12 @@ function channelOptions() {
    return state.channelOrder.map((id) => ({ value: id, label: state.channels[id].name || id }));
 }
 
+// number option with a default in the profile: prefill only new timers, for existing ones keep 'not set' (null) empty.
+//   A new one copied from an other dialog has null if the user cleared the field, undefined if it's not asked yet
+
+const optionValue = (t, name, def) => t[name] ?? (t.id || t[name] === null ? '' : def ?? '');
+const optionNumber = ($input) => $input.val() !== '' ? parseInt($input.val(), 10) : null;
+
 // naming mode + template + folder + prio/lifetime/vps (only for recordings)
 
 function recordingOptions(t, defaults) {
@@ -231,8 +237,8 @@ function recordingOptions(t, defaults) {
    const $tpl = $('<input class="input">').val(t.template ?? defaults.template ?? '');
    const $tplField = field(trt.template, $('<div class="stack">').append($tpl, templateHelp($tpl)));
    const $folder = folderInput(t.directory);
-   const $prio = $('<input type="number" class="input input-num" min="0" max="99" placeholder="…">').val(t.priority || '');
-   const $life = $('<input type="number" class="input input-num" min="0" max="99" placeholder="…">').val(t.lifetime || '');
+   const $prio = $('<input type="number" class="input input-num" min="0" max="99" placeholder="…">').val(optionValue(t, 'priority', state.profile.timerDefaultPriority));
+   const $life = $('<input type="number" class="input input-num" min="0" max="99" placeholder="…">').val(optionValue(t, 'lifetime', state.profile.timerDefaultLifetime));
    const vps = checkbox('VPS', t.vps == 1);
 
    const sync = () => $tplField.toggle($mode.val() == 6);
@@ -250,8 +256,8 @@ function recordingOptions(t, defaults) {
          data.template = $tpl.val();
          data.directory = $folder.find('input').val();
          data.vps = vps.$cb.prop('checked') ? 1 : 0;
-         if ($prio.val()) data.priority = parseInt($prio.val(), 10);
-         if ($life.val()) data.lifetime = parseInt($life.val(), 10);
+         data.priority = optionNumber($prio);
+         data.lifetime = optionNumber($life);
       }
    };
 }
@@ -335,7 +341,7 @@ export async function openTimerDialog(t = {}) {
    const $name = $('<input class="input">').val(t.name || '');
    const inactive = checkbox(trt.inactive, t.active === 0);
    const $vdr = vdrSelect(t.vdruuid ?? p.timerDefaultVDRuuid);
-   const $wakeup = $('<input type="number" class="input input-num" min="0" max="999" placeholder="48">').val(t.wakeuphours ?? '');
+   const $wakeup = $('<input type="number" class="input input-num" min="0" max="999" placeholder="48">').val(optionValue(t, 'wakeuphours'));
    const $wakeupField = field('Wecken (Std. vorher)', $('<div class="row row-tight">').append($wakeup, helpButton('sTWakeup')));
    const isSerie = t.category === 'Serie';
    const rec = recordingOptions(t, {
@@ -397,8 +403,8 @@ export async function openTimerDialog(t = {}) {
 
       if (type === 'R') {
          rec.get(data);
-         data.wakeuphours = $wakeup.val() !== '' ? parseInt($wakeup.val(), 10) : 48;
-         if (validate && !(data.wakeuphours >= 0)) return validationError(tr.error.invalid + ' (Wecken)', $wakeup);
+         data.wakeuphours = optionNumber($wakeup);
+         if (validate && data.wakeuphours < 0) return validationError(tr.error.invalid + ' (Wecken)', $wakeup);
       }
 
       return data;

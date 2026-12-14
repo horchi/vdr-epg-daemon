@@ -5,6 +5,8 @@
  *
  */
 
+#include <algorithm>
+
 #include "lib/imgtools.h"
 #include "lib/curl.h"
 
@@ -1619,6 +1621,27 @@ int cEpgHttpd::doEvents(MHD_Connection* tcp, json_t* obj)
 }
 
 //***************************************************************************
+// Unset Timer Options
+//   - options where 'not set' (the default is used) differs from 0,
+//     addFieldToJson() delivers 0 for both
+//***************************************************************************
+
+static void unsetTimerOptions2Json(json_t* obj, cDbTable* table)
+{
+   for (const char* name : {"PRIORITY", "LIFETIME", "WAKEUPHOURS"})
+   {
+      cDbFieldDef* field = table->getTableDef()->getField(name, yes);
+
+      if (field && table->isNull(field))
+      {
+         std::string jName = name;
+         std::transform(jName.begin(), jName.end(), jName.begin(), ::tolower);
+         json_object_set_new(obj, jName.c_str(), json_null());
+      }
+   }
+}
+
+//***************************************************************************
 // Do Timer Jobs
 //***************************************************************************
 
@@ -1638,6 +1661,8 @@ int cEpgHttpd::doTimerJobs(MHD_Connection* tcp, json_t* obj)
 
       for (int i = 0; i < def->fieldCount(); i++)
          addFieldToJson(oData, timerDb->getValue(def->getField(i)));
+
+      unsetTimerOptions2Json(oData, timerDb);
 
       json_array_append_new(oTimer, oData);
    }
@@ -2103,6 +2128,8 @@ int cEpgHttpd::doTimers(MHD_Connection* tcp, json_t* obj)
             addFieldToJson(oData, timerDb->getValue(def->getField(i)));
       }
 
+      unsetTimerOptions2Json(oData, timerDb);
+
       // event based timer not yet assumed by a VDR -> DAY/STARTTIME/ENDTIME are set by the
       //   VDR first, until then take them from the event
 
@@ -2357,6 +2384,8 @@ int cEpgHttpd::doSearchtimers(MHD_Connection* tcp, json_t* obj)
          if (!def->getField(i)->hasType(cDBS::ftMeta))
             addFieldToJson(oData, searchtimerDb->getValue(def->getField(i)));
       }
+
+      unsetTimerOptions2Json(oData, searchtimerDb);
 
       json_array_append_new(oTimer, oData);
       count++;
