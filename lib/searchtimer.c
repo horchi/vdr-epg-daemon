@@ -1505,8 +1505,16 @@ int cSearchTimer::createTimer(int id)
    timerRow.setValue("CHILDLOCK", searchtimerDb->getIntValue("CHILDLOCK"));
    timerRow.setValue("VDRUUID", searchtimerDb->getStrValue("VDRUUID"));
    timerRow.setValue("VPS", searchtimerDb->getIntValue("VPS"));
-   timerRow.setValue("PRIORITY", searchtimerDb->getIntValue("PRIORITY"));
-   timerRow.setValue("LIFETIME", searchtimerDb->getIntValue("LIFETIME"));
+
+   // without a value at the search timer leave it NULL, then the VDR which takes the timer
+   //   uses its own default priority / lifetime (setting 0 here would override them)
+
+   if (!searchtimerDb->isNull("PRIORITY"))
+      timerRow.setValue("PRIORITY", searchtimerDb->getIntValue("PRIORITY"));
+
+   if (!searchtimerDb->isNull("LIFETIME"))
+      timerRow.setValue("LIFETIME", searchtimerDb->getIntValue("LIFETIME"));
+
    timerRow.setValue("DIRECTORY", searchtimerDb->getStrValue("DIRECTORY"));
 
    timerRow.setValue("AUTOTIMERID", searchtimerDb->getIntValue("ID"));
