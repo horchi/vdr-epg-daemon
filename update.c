@@ -1942,6 +1942,9 @@ int cEpgd::updateSearchTimers(int force, const char* reason)
 int cEpgd::wakeupVdrsForTimers()
 {
    std::set<std::string> woken;
+   long int defaultHours {0};
+
+   getParameter("epgd", "timerWakeupHours", defaultHours);
 
    timerDb->clear();
 
@@ -1950,9 +1953,9 @@ int cEpgd::wakeupVdrsForTimers()
       if (timerDb->hasValue("VDRUUID", "any") || timerDb->hasCharValue("TYPE", ttView))
          continue;
 
-      // timer should start in the next 'WAKEUPHOURS' hours (not set -> 48, 0 -> no wakeup)
+      // timer should start in the next 'WAKEUPHOURS' hours (not set -> parameter 'timerWakeupHours', 0 -> no wakeup)
 
-      int hours = timerDb->getValue("WAKEUPHOURS")->isNull() ? 48 : timerDb->getIntValue("WAKEUPHOURS");
+      long hours = timerDb->getValue("WAKEUPHOURS")->isNull() ? defaultHours : timerDb->getIntValue("WAKEUPHOURS");
 
       if (hours <= 0)
          continue;
@@ -1976,7 +1979,7 @@ int cEpgd::wakeupVdrsForTimers()
       if (woken.count(timerDb->getStrValue("VDRUUID")))
          continue;
 
-      tell(eloInfo, "Info: Timer (%ld) for '%s' start in the next %d hours, "
+      tell(eloInfo, "Info: Timer (%ld) for '%s' start in the next %ld hours, "
            "try to wakeup VDR to permit takeover",
            timerDb->getIntValue("ID"), timerDb->getStrValue("FILE"), hours);
 

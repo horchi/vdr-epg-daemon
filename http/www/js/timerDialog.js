@@ -229,6 +229,18 @@ function channelOptions() {
 const optionValue = (t, name, def) => t[name] ?? (t.id || t[name] === null ? '' : def ?? '');
 const optionNumber = ($input) => $input.val() !== '' ? parseInt($input.val(), 10) : null;
 
+// hours before the start to wake the VDR, empty -> epgd parameter 'timerWakeupHours' (shown as placeholder)
+
+function wakeupInput(t) {
+   const $input = $('<input type="number" class="input input-num" min="0" max="999">')
+      .attr('placeholder', state.profile.timerWakeupHours ?? '…').val(optionValue(t, 'wakeuphours'));
+
+   return {
+      $input,
+      $el: field('Wecken (Std. vorher)', $('<div class="row row-tight">').append($input, helpButton('sTWakeup')))
+   };
+}
+
 // naming mode + template + folder + prio/lifetime/vps (only for recordings)
 
 function recordingOptions(t, defaults) {
@@ -341,8 +353,7 @@ export async function openTimerDialog(t = {}) {
    const $name = $('<input class="input">').val(t.name || '');
    const inactive = checkbox(trt.inactive, t.active === 0);
    const $vdr = vdrSelect(t.vdruuid ?? p.timerDefaultVDRuuid);
-   const $wakeup = $('<input type="number" class="input input-num" min="0" max="999" placeholder="48">').val(optionValue(t, 'wakeuphours'));
-   const $wakeupField = field('Wecken (Std. vorher)', $('<div class="row row-tight">').append($wakeup, helpButton('sTWakeup')));
+   const wakeup = wakeupInput(t);
    const isSerie = t.category === 'Serie';
    const rec = recordingOptions(t, {
       mode: isSerie ? p.namingModeSerie : p.namingModeMovie,
@@ -355,7 +366,7 @@ export async function openTimerDialog(t = {}) {
       field(tr.channel, $channel),
       isEvent ? null : $('<div class="row">').append(field(trt.recordTime, $start, 'grow'), field(trt.endTime, $end)),
       isEvent ? null : field('Wiederholen an', week.$el),
-      $('<div class="row">').append(field('VDR', $vdr, 'grow'), $wakeupField, inactive.$el),
+      $('<div class="row">').append(field('VDR', $vdr, 'grow'), wakeup.$el, inactive.$el),
       rec.$el,
       field(trs.searchName, $name));
 
@@ -363,7 +374,7 @@ export async function openTimerDialog(t = {}) {
 
    function sync() {
       $form.find('.only-rec').toggle(type === 'R');
-      $wakeupField.toggle(type === 'R' && !!$vdr.val());
+      wakeup.$el.toggle(type === 'R' && !!$vdr.val());
    }
 
    $vdr.on('change', sync);
@@ -403,8 +414,8 @@ export async function openTimerDialog(t = {}) {
 
       if (type === 'R') {
          rec.get(data);
-         data.wakeuphours = optionNumber($wakeup);
-         if (validate && data.wakeuphours < 0) return validationError(tr.error.invalid + ' (Wecken)', $wakeup);
+         data.wakeuphours = $vdr.val() ? optionNumber(wakeup.$input) : null;   // hidden without a fixed VDR
+         if (validate && data.wakeuphours < 0) return validationError(tr.error.invalid + ' (Wecken)', wakeup.$input);
       }
 
       return data;
@@ -504,6 +515,7 @@ export async function searchForm(t = {}, { embedded = false } = {}) {
    const $nextDays = $('<input type="number" class="input input-num" min="0">').val(t.nextdays || '');
 
    const $vdr = vdrSelect(t.vdruuid);
+   const wakeup = wakeupInput(t);
    const rec = recordingOptions(t, {
       mode: isSerie ? p.namingModeSearchSerie : p.namingModeSearchMovie,
       template: isSerie ? p.namingModeSearchSerieTemplate : p.namingModeSearchMovieTemplate
@@ -541,14 +553,16 @@ export async function searchForm(t = {}, { embedded = false } = {}) {
          $('<div class="only-search">').append(field(trt.nextDays.replace('$field$', 'N'), $nextDays))));
 
    if (!embedded)
-      $form.append($('<div class="row no-search">').append(field('VDR', $vdr, 'grow')), rec.$el);
+      $form.append($('<div class="row no-search">').append(field('VDR', $vdr, 'grow'), wakeup.$el), rec.$el);
 
    function sync() {
       $form.find('.only-rec').toggle(type === 'R');
       $form.find('.no-search').toggle(type !== 'S');
       $form.find('.only-search').toggle(type === 'S');
+      wakeup.$el.toggle(type === 'R' && !!$vdr.val());   // WOL only for recordings on a fixed VDR
    }
 
+   $vdr.on('change', sync);
    sync();
 
    function getData(validate = true) {
@@ -598,8 +612,11 @@ export async function searchForm(t = {}, { embedded = false } = {}) {
       if (type !== 'S' && $vdr.val())
          data.vdruuid = $vdr.val();
 
-      if (type === 'R')
+      if (type === 'R') {
          rec.get(data);
+         data.wakeuphours = $vdr.val() ? optionNumber(wakeup.$input) : null;   // hidden without a fixed VDR
+         if (validate && data.wakeuphours < 0) return validationError(tr.error.invalid + ' (Wecken)', wakeup.$input);
+      }
 
       return data;
    }

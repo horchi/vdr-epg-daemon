@@ -1515,6 +1515,11 @@ int cSearchTimer::createTimer(int id)
    if (!searchtimerDb->isNull("LIFETIME"))
       timerRow.setValue("LIFETIME", searchtimerDb->getIntValue("LIFETIME"));
 
+   // same for the wakeup hours, then the epgd parameter 'timerWakeupHours' is used
+
+   if (!searchtimerDb->isNull("WAKEUPHOURS"))
+      timerRow.setValue("WAKEUPHOURS", searchtimerDb->getIntValue("WAKEUPHOURS"));
+
    timerRow.setValue("DIRECTORY", searchtimerDb->getStrValue("DIRECTORY"));
 
    timerRow.setValue("AUTOTIMERID", searchtimerDb->getIntValue("ID"));
