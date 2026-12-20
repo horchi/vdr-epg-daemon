@@ -4,8 +4,8 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.30"
-#define VERSION_DATE "13.12.2026"
+#define _VERSION     "1.4.31"
+#define VERSION_DATE "19.12.2026"
 #define DB_API       8
 
 #ifdef GIT_REV
@@ -16,6 +16,10 @@
 
 /*
  * ------------------------------------
+
+2026-12-19: version 1.4.31 (horchi)
+   - Change: movie scraper, films are found also if the year of the provider differs by one
+   - Change: series scraper, films with an episode list are no longer scraped as series
 
 2026-12-13: version 1.4.30 (horchi)
    - Bugfix: VDR is woken for not assumed timers also without EPG update, wakeup hours are respected

@@ -1,5 +1,6 @@
 
 #include <string>
+#include <cstdlib>
 #include <sstream>
 #include <vector>
 #include <map>
@@ -75,6 +76,30 @@ bool cMovieDBScraper::parseJSON(string jsonString)
 }
 
 int cMovieDBScraper::SearchMovie(string movieName, string year)
+{
+    // the EPG providers often deliver the production year (tvm: 'Herstellungsjahr')
+    //  which may differ by one from the release year used by themoviedb,
+    //  therefore retry with the following and the previous year
+
+    int y = atoi(year.c_str());
+
+    if (y < 1800)
+       return SearchMovieByYear(movieName, year);
+
+    const int offsets[] = { 0, 1, -1 };
+
+    for (int offset : offsets)
+    {
+       int movieID = SearchMovieByYear(movieName, std::to_string(y + offset));
+
+       if (movieID > 0)
+          return movieID;
+    }
+
+    return -1;
+}
+
+int cMovieDBScraper::SearchMovieByYear(string movieName, string year)
 {
     stringstream url;
     string movieJSON;

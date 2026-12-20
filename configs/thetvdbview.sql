@@ -14,6 +14,7 @@ where
  ev.episodecompname = ep.compname and
  ev.episodecomppartname = ep.comppartname and
  ev.episodelang = ep.lang and
+ ifnull(ev.category, '') != 'Spielfilm' and
  ev.scrsp is null and
  updflg in('A','T','C','P')
 union
