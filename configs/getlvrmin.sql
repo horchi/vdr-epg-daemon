@@ -10,8 +10,8 @@ DECLARE lv_dur int;
 DECLARE lv_sum int;
 
 IF vdr_duration = ext_duration then set delta_du = 100;
-ELSEIF vdr_duration > ext_duration then set delta_du = round(vdr_duration/ext_duration*100,0);
-ELSE set delta_du = round(ext_duration/vdr_duration*100,0);
+ELSEIF vdr_duration > ext_duration then set delta_du = round(vdr_duration/greatest(ext_duration,1)*100,0);
+ELSE set delta_du = round(ext_duration/greatest(vdr_duration,1)*100,0);
 END IF;
 
 IF delta_du > 184 then set lv_dur = 50;

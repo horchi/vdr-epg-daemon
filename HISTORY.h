@@ -4,8 +4,8 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.31"
-#define VERSION_DATE "19.12.2026"
+#define _VERSION     "1.4.32"
+#define VERSION_DATE "21.12.2026"
 #define DB_API       8
 
 #ifdef GIT_REV
@@ -16,6 +16,9 @@
 
 /*
  * ------------------------------------
+
+2026-12-21: version 1.4.32 (horchi)
+   - Bugfix: EPG merge aborted with 'Division by 0' on events with a duration of 0
 
 2026-12-19: version 1.4.31 (horchi)
    - Change: movie scraper, films are found also if the year of the provider differs by one
