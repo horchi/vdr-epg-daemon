@@ -297,6 +297,9 @@ int cEpgd::applyChannelmapChanges()
             if (td->hasName("CHANNELMAP"))
                continue;
 
+            if (td->hasName("CHANNELLIST"))      // the channels of the VDRs, id and tuning data belong together
+               continue;
+
             if (td->getField("CHANNELID", yes))
             {
                tell(eloDetail, "Table '%s' has a channelid field", td->getName());

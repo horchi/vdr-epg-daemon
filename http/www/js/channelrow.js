@@ -1,0 +1,70 @@
+// Parts of a channel row (settings, channels): logo with details, sources of the channelmap
+
+import { state } from './state.js';
+import { get, mediaUrl } from './api.js';
+import { busy, dialog, toastError } from './ui.js';
+import { formatDateTime } from './utils.js';
+import { icon } from './icons.js';
+import tr from '../lang/de.js';
+
+// channel logo, click shows how it is looked up (file, path, ...)
+
+export function logoButton(r) {
+   const $btn = $('<button type="button" class="ch-logo-btn">').attr('title', 'Logo-Details')
+      .on('click', () => logoDialog(r));
+   const $none = () => $('<span class="ch-logo-none">').html(icon('alert'));
+
+   if (r.name)
+      $btn.append($('<img loading="lazy" alt="">').attr('src', mediaUrl(state.profile.channelLogoPath, { maxW: 70, maxH: 50, id: r.id }))
+         .on('error', function () { $(this).replaceWith($none()); }));
+   else
+      $btn.append($none());
+
+   return $btn;
+}
+
+async function logoDialog(r) {
+   let info;
+
+   try { info = await busy(get('data/channellogoinfo?' + new URLSearchParams({ id: r.id }))); }
+   catch (e) { return toastError(e); }
+
+   const kv = (k, v) => v === undefined || v === null || v === '' ? null : $('<tr>').append($('<th>').text(k), $('<td>').append(v));
+   const mono = (t) => $('<code>').text(t);
+   const size = info.size !== undefined ? (info.size < 10240 ? info.size + ' Byte' : Math.round(info.size / 1024) + ' KB') : null;
+
+   dialog({
+      title: 'Logo: ' + (r.name || r.id), cls: 'dlg-wide',
+      content: $('<div class="logo-info">').append(
+         info.file ? $('<div class="logo-info-img">').append($('<img alt="">').attr('src', mediaUrl(state.profile.channelLogoPath, { maxW: 300, maxH: 200, id: r.id })))
+                   : $('<p class="logo-info-missing">').append(icon('alert'), $('<span>').text(!info.key ? 'Kein Logo – der Kanal hat keinen Namen.' : 'Kein Logo gefunden.')),
+         $('<table class="logo-info-kv">').append(
+            kv('Kanal-ID', mono(info.channelid)),
+            kv('Name', info.name || '–'),
+            kv('Suche nach', (info.byId ? 'Kanal-ID' : 'Name') + (info.upperCase ? ', Großbuchstaben' : ', Kleinbuchstaben')),
+            kv('Schlüssel', info.key !== undefined ? mono(info.key) : null),
+            kv('Verzeichnis', mono(info.dir)),
+            kv('Verweist auf', info.dirTarget && info.dirTarget !== info.dir ? mono(info.dirTarget) : null),
+            kv('Datei', info.file ? mono(info.file) : null),
+            kv('Echter Pfad', info.realpath && info.realpath !== info.file ? mono(info.realpath) : null),
+            kv('Größe', size),
+            kv('Geändert', info.modtime ? formatDateTime(info.modtime) : null),
+            kv('Gesucht', info.tried?.length ? $('<ul class="logo-info-tried">').append(info.tried.map((t) =>
+               $('<li>').toggleClass('dim', !t.exists).append(t.exists ? icon('check') : icon('close'), mono(t.path)))) : null))),
+      buttons: [{ text: tr.close }]
+   });
+}
+
+// sources of the channel (channelmap rows) with their merge role
+
+export function sourceBadges(sources) {
+   const roles = { 0: 'kein Merge', 1: 'führend', 2: 'Fallback', 3: 'Fallback + Bilder' };
+   const rank = (m) => m === 0 ? 9 : m;
+   const list = Object.entries(sources).map(([src, s]) => ({ src, extid: s.externalid ?? s.extid ?? '', merge: Number(s.merge ?? 0) }))
+      .sort((a, b) => rank(a.merge) - rank(b.merge) || a.src.localeCompare(b.src));
+
+   return $('<span class="ch-src">').append(list.map((s) =>
+      $('<span class="badge ch-src-badge">').addClass('merge-' + s.merge)
+         .attr('title', s.src + (s.extid && s.extid !== '000' ? ' (ID ' + s.extid + ')' : '') + ' – Merge ' + s.merge + ': ' + (roles[s.merge] || '?'))
+         .text(s.src + ':' + s.merge)));
+}

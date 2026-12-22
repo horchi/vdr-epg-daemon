@@ -96,11 +96,15 @@ cEpgHttpd::UserRight cEpgHttpd::userrights[] =
    // data request
 
    { "/data/users",             umConfig                 },
+   { "/data/channellist",       umConfigEdit             },
 
    // data store
 
    { "/data/sendmail",          umAll                    },
    { "/data/save-channels",     umConfigEdit             },
+   { "/data/save-channellist",  umConfigEdit             },
+   { "/data/init-channellist",  umConfigEdit             },
+   { "/data/save-vdr",          umConfigEdit             },
    { "/data/delete-timerjobs",  umTimerEdit              },
    { "/data/store-donetimers",  umTimerEdit              },
    { "/data/save-timer",        umTimerEdit              },
@@ -380,6 +384,9 @@ int cEpgHttpd::initDb()
 
    mapDb = new cDbTable(connection, "channelmap");
    if (mapDb->open() != success) return fail;
+
+   channelListDb = new cDbTable(connection, "channellist");
+   if (channelListDb->open() != success) return fail;
 
    imageDb = new cDbTable(connection, "images");
    if (imageDb->open() != success) return fail;
@@ -1060,6 +1067,46 @@ int cEpgHttpd::initDb()
 
    status += updateMap->prepare();
 
+   // update channelmap set ord = ?, visible = ?, channelgroup = ?
+   //    where channelid = ?
+   //  (the groups are defined by the central channel list)
+
+   updateMapByList = new cDbStatement(mapDb);
+
+   updateMapByList->build("update %s set ", mapDb->TableName());
+   updateMapByList->bind("ORDER", cDBS::bndIn | cDBS::bndSet);
+   updateMapByList->bind("VISIBLE", cDBS::bndIn | cDBS::bndSet, ", ");
+   updateMapByList->bind("CHANNELGROUP", cDBS::bndIn | cDBS::bndSet, ", ");
+   updateMapByList->build(" where ");
+   updateMapByList->bind("CHANNELID", cDBS::bndIn | cDBS::bndSet);
+
+   status += updateMapByList->prepare();
+
+   // select *, updsp from channellist order by pos
+
+   selectChannelList = new cDbStatement(channelListDb);
+
+   selectChannelList->build("select ");
+   selectChannelList->bindAllOut();
+   selectChannelList->bind("UPDSP", cDBS::bndOut, ", ");     // meta field, not part of bindAllOut()
+   selectChannelList->build(" from %s order by %s", channelListDb->TableName(),
+                            channelListDb->getField("POS")->getDbName());
+
+   status += selectChannelList->prepare();
+
+   // select name, ip, svdrp from vdrs
+   //    where state = 'attached' and svdrp > 0 and master = 'Y'
+
+   selectMasterVdr = new cDbStatement(vdrDb);
+
+   selectMasterVdr->build("select ");
+   selectMasterVdr->bind("NAME", cDBS::bndOut);
+   selectMasterVdr->bind("IP", cDBS::bndOut, ", ");
+   selectMasterVdr->bind("SVDRP", cDBS::bndOut, ", ");
+   selectMasterVdr->build(" from %s where state = 'attached' and svdrp > 0 and master = 'Y'", vdrDb->TableName());
+
+   status += selectMasterVdr->prepare();
+
    // ----------
    // select channelname
    //   from channelmap
@@ -1307,6 +1354,9 @@ int cEpgHttpd::exitDb()
    delete selectVdrs;                selectVdrs = 0;
    delete selectUsers;               selectUsers = 0;
    delete updateMap;                 updateMap = 0;
+   delete updateMapByList;           updateMapByList = 0;
+   delete selectChannelList;         selectChannelList = 0;
+   delete selectMasterVdr;           selectMasterVdr = 0;
    delete updateTimerAName;          updateTimerAName = 0;
    delete updateDoneAName;           updateDoneAName = 0;
 
@@ -1338,6 +1388,7 @@ int cEpgHttpd::exitDb()
    delete vdrDb;                     vdrDb = 0;
    delete useeventsDb;               useeventsDb = 0;
    delete mapDb;                     mapDb = 0;
+   delete channelListDb;             channelListDb = 0;
    delete imageDb;                   imageDb = 0;
    delete imageRefDb;                imageRefDb = 0;
    delete movieDb;                   movieDb = 0;
@@ -1607,6 +1658,8 @@ int cEpgHttpd::performDataRequest(MHD_Connection* tcp, const char* url, MemorySt
          statusCode = doTipps(tcp, response);
       else if (strcmp(method, "vdrs") == 0)
          statusCode = doVdrs(tcp, response);
+      else if (strcmp(method, "channellist") == 0)
+         statusCode = doChannelList(tcp, response);
       else if (strcmp(method, "users") == 0)
          statusCode = doUsers(tcp, response);
       else if (strcmp(method, "updatesearchtimer") == 0)
@@ -1790,6 +1843,12 @@ int cEpgHttpd::performPostData(const char* url, MemoryStruct* data)
          statusCode = storeUsers(jInData, response);
       else if (strcmp(url, "/data/delete-vdrs") == 0)
          statusCode = deleteVdrs(jInData, response);
+      else if (strcmp(url, "/data/save-vdr") == 0)
+         statusCode = saveVdr(jInData, response);
+      else if (strcmp(url, "/data/save-channellist") == 0)
+         statusCode = saveChannelList(jInData, response);
+      else if (strcmp(url, "/data/init-channellist") == 0)
+         statusCode = initChannelList(jInData, response);
       else if (strcmp(url, "/data/login") == 0)
          statusCode = doLogin(jInData, response);
       else if (strcmp(url, "/data/markmessages") == 0)

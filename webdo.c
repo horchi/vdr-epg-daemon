@@ -1213,6 +1213,10 @@ int cEpgHttpd::doVdrs(MHD_Connection* tcp, json_t* obj)
    if (!probes.empty())
       probeHosts(probes);
 
+   long int listVersion {0};
+   getParameter("epgd", "channelListVersion", listVersion);
+   json_object_set_new(obj, "channellistversion", json_integer(listVersion));
+
    getParameter("epgd", "vdrStartScript", script);
    json_object_set_new(obj, "vdrstart", json_integer(!isEmpty(script)));
    json_object_set_new(obj, "vdrs", oVdrs);
@@ -1249,6 +1253,63 @@ int cEpgHttpd::doUsers(MHD_Connection* tcp, json_t* obj)
 }
 
 //***************************************************************************
+// Do Channel List
+//  - central channel list which is rolled out to the VDRs by epg2vdr
+//    'stamp' newer than 'version' -> not released yet (see saveChannelList)
+//***************************************************************************
+
+int cEpgHttpd::doChannelList(MHD_Connection* tcp, json_t* obj)
+{
+   json_t* oEntries = json_array();
+   json_t* oVdrs = json_array();
+   long int version {0};
+   long int stamp {0};
+
+   getParameter("epgd", "channelListVersion", version);
+   channelListDb->clear();
+
+   for (int f = selectChannelList->find(); f; f = selectChannelList->fetch())
+   {
+      json_t* o = json_object();
+
+      addFieldToJson(o, channelListDb, "TYPE");
+      addFieldToJson(o, channelListDb, "NAME");
+
+      if (channelListDb->hasCharValue("TYPE", 'G'))
+         addFieldToJson(o, channelListDb, "NUMBER");
+      else
+      {
+         addFieldToJson(o, channelListDb, "CHANNELID", yes, "id");
+         addFieldToJson(o, channelListDb, "DATA");
+      }
+
+      stamp = std::max(stamp, channelListDb->getIntValue("UPDSP"));
+      json_array_append_new(oEntries, o);
+   }
+
+   selectChannelList->freeResult();
+
+   // names of the VDRs which take the list
+
+   vdrDb->clear();
+
+   for (int f = selectVdrs->find(); f; f = selectVdrs->fetch())
+   {
+      if (vdrDb->getIntValue("CHANNELSYNC") > 0)
+         json_array_append_new(oVdrs, json_string(vdrDb->getStrValue("NAME")));
+   }
+
+   selectVdrs->freeResult();
+
+   json_object_set_new(obj, "version", json_integer(version));
+   json_object_set_new(obj, "stamp", json_integer(stamp));
+   json_object_set_new(obj, "vdrs", oVdrs);
+   json_object_set_new(obj, "entries", oEntries);
+
+   return MHD_HTTP_OK;
+}
+
+//***************************************************************************
 // Do Proxy (webcontent)
 //***************************************************************************
 
@@ -1265,7 +1326,7 @@ int cEpgHttpd::doProxy(MHD_Connection* tcp, json_t* obj, MemoryStruct* data)
 
    if (strcasecmp(typeId, "channelpedia") == 0)
    {
-      asprintf(&url, "http://channelpedia.yavdr.com/gen/%s", getStrParameter(tcp, "path", ""));
+      asprintf(&url, "https://channelpedia.yavdr.com/gen/%s", getStrParameter(tcp, "path", ""));
    }
 
    else if (strcasecmp(typeId, "constabel") == 0)

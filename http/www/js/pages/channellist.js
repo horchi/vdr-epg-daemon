@@ -1,0 +1,459 @@
+// Tab "Kanäle" of the settings with a central channel list (table channellist): groups and channels
+//   in the order of the VDRs, saving releases the list to the VDRs which take it (see tab VDRs)
+
+import { state } from '../state.js';
+import { get, post } from '../api.js';
+import { busy, toast, toastError, dialog, confirmBox, stickyBar, saveButton } from '../ui.js';
+import { icon, iconButton } from '../icons.js';
+import { field, checkbox, select } from '../forms.js';
+import { loadChannels } from '../data.js';
+import { logoButton, sourceBadges } from '../channelrow.js';
+import { channelpediaDialog, mergeData } from '../channelpedia.js';
+import { helpLink } from './help.js';
+import tr from '../../lang/de.js';
+
+// name without decoration prefix like '->' (as epg2vdr does)
+
+const cleanName = (name) => name.replace(/^[->=*~ ]+/, '') || name;
+
+// ---------------------------------------------------------------------------
+// let the master VDR store its channels as central list, done asynchronous by epg2vdr -> wait for it
+//   stamp: the one of the actual list which is to be replaced, 0 if there is none
+
+export async function requestChannelList(stamp = 0) {
+   try { await post('data/init-channellist', { force: !!stamp }); }
+   catch (e) { if (stamp || e.status !== 409) throw e; }          // 409: created by someone else in the meantime
+
+   for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const list = await get('data/channellist');
+
+      if (list.entries.length && list.stamp !== stamp)
+         return list;
+   }
+
+   throw new Error('Der VDR hat die Kanalliste noch nicht gespeichert (siehe Log des VDR).');
+}
+
+// list which was taken by the user from the VDR -> show it in the order of the VDR
+
+let takenStamp = null;
+
+async function replaceByVdr(stamp, done) {
+   if (!await confirmBox('Die Kanalliste wird durch die Kanäle und Gruppen des Master-VDR ersetzt, Reihenfolge und Gruppen von hier gehen verloren. Fortfahren?', 'Vom VDR übernehmen'))
+      return;
+
+   try {
+      takenStamp = (await busy(requestChannelList(stamp))).stamp;
+      toast('Kanalliste vom VDR übernommen');
+      await done();
+   }
+   catch (e) { toastError(e); }
+}
+
+// ---------------------------------------------------------------------------
+// apply the previous order of the web interface (channelmap) to a list which was just created by the VDR:
+//   channels unknown to the web interface go to the end of their group, groups without
+//   any known channel stay behind the group they follow at the VDR
+
+export function mergeOrder(entries, order) {
+   const rank = new Map(order.map((id, i) => [id, i]));
+   const blocks = [{ head: [], channels: [], rank: -1 }];         // the first one: channels without group
+
+   for (const e of entries) {
+      if (e.type === 'G') blocks.push({ head: [e], channels: [], rank: Infinity });
+      else blocks[blocks.length - 1].channels.push(e);
+   }
+
+   const pos = (e) => rank.get(e.id) ?? Infinity;
+
+   blocks.forEach((b, i) => {
+      b.channels = b.channels.map((e, n) => ({ e, n })).sort((a, c) => (pos(a.e) === pos(c.e) ? a.n - c.n : pos(a.e) - pos(c.e))).map((x) => x.e);
+
+      if (i > 0) {
+         const first = b.channels.length ? pos(b.channels[0]) : Infinity;
+         b.rank = first < Infinity ? first : blocks[i - 1].rank;  // same rank -> stable behind the previous one
+      }
+   });
+
+   return blocks.sort((a, b) => a.rank - b.rank).flatMap((b) => [...b.head, ...b.channels]);
+}
+
+// ---------------------------------------------------------------------------
+
+export function channelListTab($body, list, reload) {
+   const trc = tr.pages.editChannels;
+
+   // items: { type: 'G', name, number } or { type: 'C', id, name, visible, sources, data, state }
+   //   state: 'neu' or 'aktualisiert' if imported and not saved yet, removed: dropped with the next save
+
+   //   never saved so far -> keep the order known from the web interface
+
+   const fresh = !list.version && list.stamp !== takenStamp;
+   const entries = fresh ? mergeOrder(list.entries, state.channelOrder) : list.entries;
+   let items = entries.map((e) => e.type === 'G' ? { type: 'G', name: e.name || '', number: e.number || 0 } : channelItem(e.id, e.name, e.data));
+   const listed = new Set(items.map((i) => i.id));
+   let others = state.channelOrder.filter((id) => !listed.has(id)).map((id) => channelItem(id));
+   const unreleased = list.stamp > list.version;
+   let dirty = false;
+   const $save = saveButton(save).addClass('ch-save');
+
+   const $filter = $('<input type="search" class="input" placeholder="Filter (Name, Gruppe oder ID) …">').on('input', renderList);
+   const $count = $('<span class="dim">');
+   const $list = $('<ol class="ch-list ch-central">');
+   const $others = $('<ol class="ch-list no-sort">');
+
+   $body.append(
+      helpLink('optChannels'),
+      unreleased ? $('<p class="ch-regrouped">').append(icon('info'),
+         $('<span>').text(fresh ? 'Das ist deine bisherige Kanalliste, ergänzt um die übrigen Kanäle des VDR. Kanäle lassen sich jetzt auch in andere Gruppen verschieben. An die VDRs geht die Liste erst nach dem Speichern.'
+            : 'Diese Liste ist noch nicht gespeichert, die VDRs übernehmen sie erst nach dem Speichern.')) : null,
+      stickyBar($('<div class="toolbar">').append($filter, $count, $('<div class="seg seg-wrap">').append(
+         button('plus', 'Neue Gruppe', () => groupDialog()),
+         button('check', 'Alle sichtbar', () => setVisible(true)),
+         button('close', 'Alle ausblenden', () => setVisible(false)),
+         button('down', 'channelpedia …', importDialog).attr('title', 'Neue Kanäle und geänderte Empfangsdaten von channelpedia.yavdr.com importieren'),
+         button('tv', 'Vom VDR übernehmen', () => replaceByVdr(list.stamp, reload))), $save)),
+      $('<p class="dim small">').text(list.vdrs?.length ? 'Speichern verteilt die Liste an: ' + list.vdrs.join(', ')
+         : 'Bisher übernimmt kein VDR diese Liste, einschalten unter Einstellungen › VDRs.'),
+      $list, $others);
+
+   // the button is active only if there is something to save
+
+   function setDirty(on) {
+      dirty = on;
+      $save.prop('disabled', !dirty && !unreleased).attr('title', dirty ? 'Es gibt ungespeicherte Änderungen' : unreleased ? 'Die Liste ist noch nicht gespeichert' : 'Keine Änderungen');
+   }
+
+   function button(ico, label, fn) {
+      return $('<button type="button" class="btn">').append(icon(ico), $('<span>').text(label)).on('click', fn);
+   }
+
+   function channelItem(id, name, data) {
+      const c = state.channels[id] || {};
+      return { type: 'C', id, name: c.name || name || '', visible: c.visible ?? 1, sources: c.sources || {}, data };
+   }
+
+   // number like VDR does it: consecutive, a group may set a higher start number
+
+   function numbers() {
+      const map = new Map();
+      let n = 1;
+
+      for (const i of items) {
+         if (i.type === 'C') { if (!i.removed) map.set(i, n++); }
+         else if (i.number > n) n = i.number;
+      }
+
+      return map;
+   }
+
+   // filtered items with the group they belong to, matching the group name shows the whole group
+
+   function filtered() {
+      const f = $filter.val().toLowerCase().trim();
+      const match = (i, group) => !f || [i.name, i.id, group?.name || ''].some((t) => t.toLowerCase().includes(f));
+      const res = [];
+      let group = null;
+
+      for (const i of items) {
+         if (i.type === 'G') group = i;
+         else if (match(i, group)) res.push({ i, group });
+      }
+
+      return { all: !f, res, others: others.filter((i) => match(i)) };
+   }
+
+   function setVisible(on) {
+      const { res, others: rest } = filtered();
+      [...res.map((r) => r.i), ...rest].forEach((i) => { i.visible = on ? i.visible | 1 : i.visible & ~1; });
+      setDirty(true);
+      renderList();
+   }
+
+   // ------------------------------------------------------------------------
+   // list
+
+   function renderList() {
+      const { all, res, others: rest } = filtered();
+      const no = numbers();
+      const total = items.filter((i) => i.type === 'C' && !i.removed).length;
+
+      $count.text(all ? total + ' Kanäle' : res.length + ' / ' + total);
+      $list.empty().toggleClass('no-sort', !all);
+
+      if (all)
+         items.forEach((i) => $list.append(i.type === 'G' ? groupRow(i, true) : channelRow(i, no.get(i))));
+      else {
+         let group = null;
+
+         for (const r of res) {
+            if (r.group && r.group !== group)
+               $list.append(groupRow(r.group, false));
+
+            group = r.group;
+            $list.append(channelRow(r.i, no.get(r.i)));
+         }
+      }
+
+      $others.empty().toggle(rest.length > 0);
+
+      if (rest.length)
+         $others.append($('<li class="ch-group-head">').append($('<span>').text('Nicht in der Kanalliste'),
+            $('<span class="dim">').text(rest.length + ' – nur aus der channelmap, wird nicht verteilt')), rest.map((i) => channelRow(i, 0, false)));
+   }
+
+   function handle() {
+      return $('<span class="ch-handle">').attr('title', 'Ziehen zum Sortieren (nur ohne Filter)').html(icon('menu'));
+   }
+
+   function groupRow(g, sortable) {
+      const at = items.indexOf(g);
+      const next = items.findIndex((i, n) => n > at && i.type === 'G');
+
+      return $('<li class="ch-group-head">').data('item', g).append(
+         sortable ? handle().attr('title', 'Ziehen, um die ganze Gruppe zu verschieben') : null,
+         $('<span>').attr('title', g.name).text(cleanName(g.name)),
+         $('<span class="dim">').text((next < 0 ? items.length : next) - at - 1 + (g.number ? ', ab Nr. ' + g.number : '')),
+         $('<span class="ch-group-btns">').append(
+            iconButton('edit', 'Gruppe bearbeiten').addClass('btn-flat').on('click', () => groupDialog(g)),
+            iconButton('trash', 'Gruppe auflösen, die Kanäle bleiben erhalten und gehören dann zur Gruppe darüber').addClass('btn-flat').on('click', () => {
+               items.splice(items.indexOf(g), 1);
+               changed();
+            })));
+   }
+
+   function channelRow(i, number, listed = true) {
+      const vis = checkbox('', i.visible & 1);
+      const $li = $('<li class="ch-item">').data('item', i).toggleClass('hidden-ch', !(i.visible & 1)).toggleClass('ch-removed', !!i.removed);
+
+      vis.$cb.attr('title', trc.checkWeb).on('change', function () {
+         i.visible = this.checked ? i.visible | 1 : i.visible & ~1;
+         $li.toggleClass('hidden-ch', !this.checked);
+         setDirty(true);
+      });
+
+      return $li.append(
+         listed ? handle() : $('<span>'),
+         vis.$el,
+         logoButton(i),
+         $('<span class="ch-name">').append(
+            number ? $('<span class="ch-no dim">').text(number) : null,
+            i.name ? $('<span>').text(i.name) : $('<span class="dim">').text('(kein Name)')),
+         $('<span class="ch-id dim">').text(i.id),
+         $('<span class="ch-tail">').append(i.state ? $('<span class="badge ch-state">').text(i.state) : null, sourceBadges(i.sources),
+            i.removed ? $('<span class="badge">').text('wird entfernt') : null,
+            listed ? iconButton(i.removed ? 'repeat' : 'trash', i.state === 'neu' ? 'Doch nicht übernehmen' : i.removed ? 'Doch nicht entfernen' : 'Aus der Kanalliste entfernen')
+               .addClass('btn-flat').on('click', () => {
+                  if (i.state === 'neu') items.splice(items.indexOf(i), 1);
+                  else i.removed = !i.removed;
+                  changed();
+               }) : null,
+            number ? iconButton('folder', 'In eine andere Gruppe verschieben').addClass('btn-flat').on('click', () => moveDialog(i)) : null));
+   }
+
+   function changed() {
+      setDirty(true);
+      renderList();
+   }
+
+   // ------------------------------------------------------------------------
+   // dialogs
+
+   function groupDialog(g) {
+      const $name = $('<input class="input" maxlength="60">').val(g?.name || '');
+      const $number = $('<input class="input" type="number" min="0" max="99999">').val(g?.number || '');
+
+      dialog({
+         title: g ? 'Gruppe bearbeiten' : 'Neue Gruppe', cls: 'dlg-form',
+         content: $('<div class="form">').append(field('Name', $name), field('Kanalnummern ab (leer = fortlaufend)', $number),
+            g ? null : $('<p class="dim small">').text('Die Gruppe wird am Ende angelegt. Danach Kanäle hineinziehen oder über das Ordner-Symbol verschieben.')),
+         buttons: [
+            { text: tr.cancel },
+            { text: tr.apply, primary: true, click: () => {
+               const name = $name.val().trim();
+               const number = Math.max(0, parseInt($number.val(), 10) || 0);
+
+               if (!name) {
+                  toast('Bitte einen Namen eingeben', { error: true });
+                  return false;
+               }
+
+               if (g)
+                  Object.assign(g, { name, number });
+               else {
+                  $filter.val('');
+                  items.push({ type: 'G', name, number });
+               }
+
+               changed();
+
+               if (!g)
+                  $list.children().last()[0].scrollIntoView({ block: 'center' });
+            } }]
+      });
+   }
+
+   // new channels and changed tuning data of channelpedia
+
+   function importDialog() {
+      const groups = items.filter((x) => x.type === 'G');
+
+      channelpediaDialog({
+         known: new Map(items.filter((i) => i.type === 'C').map((i) => [i.id, i.data || ''])),
+         groups: groups.map((g) => cleanName(g.name)),
+         onApply: ({ added, updated, group }) => {
+            for (const c of updated) {
+               const i = items.find((x) => x.id === c.id);
+               i.data = i.data ? mergeData(i.data, c.data) : c.data;
+               i.state = i.state || 'aktualisiert';
+               i.removed = false;
+            }
+
+            for (const c of added) {
+               const name = group === 'new' ? 'Neu' : c.group;
+               let g = group === 'new' || group === 'source' ? items.find((x) => x.type === 'G' && cleanName(x.name) === name) : groups[+group];
+
+               if (!g)
+                  items.push(g = { type: 'G', name, number: 0 });
+
+               insertInto(g, { ...channelItem(c.id, c.name, c.data), state: 'neu' });
+            }
+
+            const ids = new Set(added.map((c) => c.id));
+            others = others.filter((i) => !ids.has(i.id));
+            $filter.val('');
+            changed();
+            toast([added.length ? added.length + ' neue Kanäle' : null, updated.length ? updated.length + ' aktualisiert' : null].filter(Boolean).join(', ') + ' – noch nicht gespeichert');
+            $list.find('.ch-state').first().closest('li')[0]?.scrollIntoView({ block: 'center' });
+         }
+      });
+   }
+
+   // to the end of a group
+
+   function insertInto(g, i) {
+      const next = items.findIndex((x, n) => n > items.indexOf(g) && x.type === 'G');
+      items.splice(next < 0 ? items.length : next, 0, i);
+   }
+
+   // move a channel to the end of another group
+
+   function moveDialog(i) {
+      const groups = items.filter((x) => x.type === 'G');
+
+      if (!groups.length)
+         return toast('Zuerst eine Gruppe anlegen', { error: true });
+
+      const own = items.slice(0, items.indexOf(i)).filter((x) => x.type === 'G').pop();
+      const $sel = select(groups.map((g, n) => ({ value: n, label: cleanName(g.name) })), Math.max(0, groups.indexOf(own)));
+
+      dialog({
+         title: i.name || i.id, cls: 'dlg-form',
+         content: $('<div class="form">').append(field('Gruppe', $sel)),
+         buttons: [
+            { text: tr.cancel },
+            { text: 'Verschieben', primary: true, click: () => {
+               const g = groups[+$sel.val()];
+
+               if (g === own)
+                  return;
+
+               items.splice(items.indexOf(i), 1);
+               insertInto(g, i);
+               changed();
+            } }]
+      });
+   }
+
+   // ------------------------------------------------------------------------
+   // drag & drop with pointer events (mouse + touch): a channel to any position, a group with all
+   //   its channels (they are hidden while dragging)
+
+   $list.on('pointerdown', '.ch-handle', function (ev) {
+      if ($list.hasClass('no-sort'))
+         return;
+
+      ev.preventDefault();
+      const $item = $(this).closest('li').addClass('dragging');
+      const isGroup = $item.hasClass('ch-group-head');
+      let lastY = ev.clientY;
+
+      if (isGroup) {
+         $list.addClass('drag-group');
+         window.scrollBy(0, $item[0].getBoundingClientRect().top - ev.clientY + 15);     // keep it at the pointer
+      }
+
+      const scroller = setInterval(() => {
+         if (lastY < 110) window.scrollBy(0, -12);
+         else if (lastY > window.innerHeight - 50) window.scrollBy(0, 12);
+      }, 30);
+
+      $(document).on('pointermove.chdrag', (e) => {
+         lastY = e.clientY;
+         const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('li');
+
+         if (el && el !== $item[0] && el.parentNode === $list[0]) {
+            const r = el.getBoundingClientRect();
+            e.clientY < r.top + r.height / 2 ? $item.insertBefore(el) : $item.insertAfter(el);
+         }
+      }).on('pointerup.chdrag pointercancel.chdrag', () => {
+         clearInterval(scroller);
+         $(document).off('.chdrag');
+         $list.removeClass('drag-group');
+
+         if (isGroup) {
+            // blocks of the old order in the new order of the heads, channels without group stay on top
+
+            const blocks = new Map([[null, []]]);
+            let head = null;
+
+            for (const i of items) {
+               if (i.type === 'G') blocks.set(head = i, [i]);
+               else blocks.get(head).push(i);
+            }
+
+            items = [null, ...$list.children('.ch-group-head').toArray().map((li) => $(li).data('item'))].flatMap((g) => blocks.get(g));
+         }
+         else
+            items = $list.children().toArray().map((li) => $(li).data('item'));
+
+         changed();
+
+         if (isGroup)
+            $list.children().filter((n, li) => $(li).data('item') === $item.data('item'))[0]?.scrollIntoView({ block: 'center' });
+      });
+   });
+
+   // ------------------------------------------------------------------------
+
+   async function save() {
+      const removed = items.filter((i) => i.removed);
+
+      if (removed.length && !await confirmBox((removed.length === 1 ? 'Der Kanal „' + removed[0].name + '“ wird' : removed.length + ' Kanäle werden')
+            + ' aus der zentralen Kanalliste entfernt. VDRs, bei denen das Löschen eingeschaltet ist, löschen '
+            + (removed.length === 1 ? 'ihn' : 'sie') + ' ebenfalls. Fortfahren?', 'Kanäle entfernen'))
+         return;
+
+      try {
+         await busy(post('data/save-channellist', {
+            version: list.version,
+            entries: items.filter((i) => !i.removed).map((i) => i.type === 'G' ? { type: 'G', name: i.name, number: i.number } : { type: 'C', id: i.id, visible: i.visible, data: i.state ? i.data : undefined }),
+            others: others.map((i) => ({ id: i.id, visible: i.visible }))
+         }));
+
+         setDirty(false);
+         toast(list.vdrs?.length ? tr.dataSaved + ', wird an die VDRs verteilt' : tr.dataSaved);
+         await loadChannels();
+         await reload();
+      }
+      catch (e) { toastError(e); }
+   }
+
+   setDirty(false);
+   renderList();
+
+   const warn = (ev) => { if (dirty) { ev.preventDefault(); ev.returnValue = ''; } };
+   window.addEventListener('beforeunload', warn);
+   return () => window.removeEventListener('beforeunload', warn);
+}

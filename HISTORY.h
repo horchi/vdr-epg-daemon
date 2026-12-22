@@ -4,9 +4,9 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.32"
-#define VERSION_DATE "21.12.2026"
-#define DB_API       8
+#define _VERSION     "1.4.33"
+#define VERSION_DATE "22.12.2026"
+#define DB_API       9
 
 #ifdef GIT_REV
 #  define VERSION _VERSION "-GIT" GIT_REV
@@ -16,6 +16,13 @@
 
 /*
  * ------------------------------------
+
+2026-12-22: version 1.4.33 (horchi)
+   - Added: webif, central channel list with groups for all VDRs (needs epg2vdr >= 1.2.29)
+   - Added: webif, import of channels from channelpedia
+   - Added: webif, options per VDR to add, sort and delete channels by the central list
+   - Change: increased DB-API to 9, all VDRs need epg2vdr >= 1.2.29
+   - Change: databases of epgd older than 1.3.1 are no longer migrated
 
 2026-12-21: version 1.4.32 (horchi)
    - Bugfix: EPG merge aborted with 'Division by 0' on events with a duration of 0

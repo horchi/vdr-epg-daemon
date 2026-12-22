@@ -1,8 +1,8 @@
 // Page "Einstellungen" – tabs: profile, channels, users, system (epgd backend)
 
 import { state, hasRight, rights } from '../state.js';
-import { get, post, mediaUrl } from '../api.js';
-import { busy, toast, toastError, dialog, confirmBox, stickyBar } from '../ui.js';
+import { get, post } from '../api.js';
+import { busy, toast, toastError, dialog, confirmBox, stickyBar, saveBar, saveButton } from '../ui.js';
 import { formatDateTime, sizeText, agoText } from '../utils.js';
 import { icon } from '../icons.js';
 import { vdrState, epgdState, startButton, remoteButton } from '../vdrstate.js';
@@ -12,6 +12,8 @@ import { md5 } from '../lib/md5.js';
 import { getTheme, setTheme, accents } from '../theme.js';
 import tr from '../../lang/de.js';
 import { helpLink, helpButton, hasHelp } from './help.js';
+import { logoButton, sourceBadges } from '../channelrow.js';
+import { channelListTab, requestChannelList } from './channellist.js';
 
 const trp = tr.pages.profile;
 const trt = tr.pages.timerList;
@@ -110,11 +112,6 @@ const hfield = (label, $input, topic, cls) => withHelp(field(label, $input, cls)
 
 const card = (title, ...content) => $('<section class="card settings-card">').append($('<h3>').text(title), ...content);
 const stripHtml = (s) => $('<div>').html(s).text();
-
-function saveBar(onSave) {
-   return $('<div class="save-bar">').append(
-      $('<button type="button" class="btn btn-primary">').append(icon('check'), $('<span>').text(tr.save)).on('click', onSave));
-}
 
 // ---------------------------------------------------------------------------
 // profile (user parameters, owner '@user')
@@ -273,11 +270,52 @@ function appearanceCard() {
 }
 
 // ---------------------------------------------------------------------------
-// channels: order (drag), visibility; reference list (channels.conf) to take the order from
+// channels: with a central channel list (table channellist) see channellist.js, else the order of the channelmap
+
+function channelsTab($body) {
+   let cleanup = null;
+   let stopped = false;
+
+   async function build() {
+      let list = null;
+      let error = null;
+
+      // not available with an older epghttpd -> only the order of the channelmap
+
+      try { list = await busy(get('data/channellist')); }
+      catch (e) { /* ignore */ }
+
+      // no central list so far -> create it by the channels of the master VDR
+
+      if (!stopped && list && !list.entries.length) {
+         $body.empty().append($('<p class="dim">').text('Kanalliste wird vom VDR geladen …'));
+
+         try { list = await busy(requestChannelList()); }
+         catch (e) { error = e.message; }
+      }
+
+      if (stopped)
+         return;
+
+      cleanup?.();
+      $body.empty();
+      cleanup = list?.entries?.length ? channelListTab($body, list, build) : channelOrderTab($body, error, build);
+   }
+
+   build();
+
+   return () => {
+      stopped = true;
+      cleanup?.();
+   };
+}
+
+// ---------------------------------------------------------------------------
+// channel order of the channelmap: order (drag), visibility; reference list (channels.conf) to take the order from
 //   name and group are maintained by the epg2vdr master from the VDR channels (read only here),
 //   the list is ordered by the groups, a channel can be moved only within its group
 
-function channelsTab($body) {
+function channelOrderTab($body, error, retry) {
    const trc = tr.pages.editChannels;
    let rows = buildRows();
    let ref = null;           // reference list [{ id, name }]
@@ -304,10 +342,13 @@ function channelsTab($body) {
 
    $body.append(
       helpLink('optChannels'),
+      error ? $('<div class="ch-regrouped ch-create">').append(icon('info'),
+         $('<span>').text('Die Kanäle konnten nicht vom Master-VDR geladen werden: ' + error
+            + ' Bis dahin lassen sich Kanäle nur innerhalb ihrer Gruppe verschieben.'),
+         $('<button type="button" class="btn">').append(icon('refresh'), $('<span>').text('Erneut versuchen')).on('click', retry)) : null,
       $regrouped,
-      stickyBar($('<div class="toolbar">').append($filter, $count, $menu)),
-      $('<div class="ch-layout">').append($list, $refBox),
-      saveBar(save));
+      stickyBar($('<div class="toolbar">').append($filter, $count, $menu, saveButton(save).addClass('ch-save'))),
+      $('<div class="ch-layout">').append($list, $refBox));
 
    function buildRows() {
       return state.channelOrder.map((id) => {
@@ -392,68 +433,6 @@ function channelsTab($body) {
          dirty = true;
       });
    });
-
-   // channel logo, click shows how it is looked up (file, path, ...)
-
-   function logoButton(r) {
-      const $btn = $('<button type="button" class="ch-logo-btn">').attr('title', 'Logo-Details')
-         .on('click', () => logoDialog(r));
-      const $none = () => $('<span class="ch-logo-none">').html(icon('alert'));
-
-      if (r.name)
-         $btn.append($('<img loading="lazy" alt="">').attr('src', mediaUrl(state.profile.channelLogoPath, { maxW: 70, maxH: 50, id: r.id }))
-            .on('error', function () { $(this).replaceWith($none()); }));
-      else
-         $btn.append($none());
-
-      return $btn;
-   }
-
-   async function logoDialog(r) {
-      let info;
-
-      try { info = await busy(get('data/channellogoinfo?' + new URLSearchParams({ id: r.id }))); }
-      catch (e) { return toastError(e); }
-
-      const kv = (k, v) => v === undefined || v === null || v === '' ? null : $('<tr>').append($('<th>').text(k), $('<td>').append(v));
-      const mono = (t) => $('<code>').text(t);
-      const size = info.size !== undefined ? (info.size < 10240 ? info.size + ' Byte' : Math.round(info.size / 1024) + ' KB') : null;
-
-      dialog({
-         title: 'Logo: ' + (r.name || r.id), cls: 'dlg-wide',
-         content: $('<div class="logo-info">').append(
-            info.file ? $('<div class="logo-info-img">').append($('<img alt="">').attr('src', mediaUrl(state.profile.channelLogoPath, { maxW: 300, maxH: 200, id: r.id })))
-                      : $('<p class="logo-info-missing">').append(icon('alert'), $('<span>').text(!info.key ? 'Kein Logo – der Kanal hat keinen Namen.' : 'Kein Logo gefunden.')),
-            $('<table class="logo-info-kv">').append(
-               kv('Kanal-ID', mono(info.channelid)),
-               kv('Name', info.name || '–'),
-               kv('Suche nach', (info.byId ? 'Kanal-ID' : 'Name') + (info.upperCase ? ', Großbuchstaben' : ', Kleinbuchstaben')),
-               kv('Schlüssel', info.key !== undefined ? mono(info.key) : null),
-               kv('Verzeichnis', mono(info.dir)),
-               kv('Verweist auf', info.dirTarget && info.dirTarget !== info.dir ? mono(info.dirTarget) : null),
-               kv('Datei', info.file ? mono(info.file) : null),
-               kv('Echter Pfad', info.realpath && info.realpath !== info.file ? mono(info.realpath) : null),
-               kv('Größe', size),
-               kv('Geändert', info.modtime ? formatDateTime(info.modtime) : null),
-               kv('Gesucht', info.tried?.length ? $('<ul class="logo-info-tried">').append(info.tried.map((t) =>
-                  $('<li>').toggleClass('dim', !t.exists).append(t.exists ? icon('check') : icon('close'), mono(t.path)))) : null))),
-         buttons: [{ text: tr.close }]
-      });
-   }
-
-   // sources of the channel (channelmap rows) with their merge role
-
-   function sourceBadges(sources) {
-      const roles = { 0: 'kein Merge', 1: 'führend', 2: 'Fallback', 3: 'Fallback + Bilder' };
-      const rank = (m) => m === 0 ? 9 : m;
-      const list = Object.entries(sources).map(([src, s]) => ({ src, extid: s.externalid ?? s.extid ?? '', merge: Number(s.merge ?? 0) }))
-         .sort((a, b) => rank(a.merge) - rank(b.merge) || a.src.localeCompare(b.src));
-
-      return $('<span class="ch-src">').append(list.map((s) =>
-         $('<span class="badge ch-src-badge">').addClass('merge-' + s.merge)
-            .attr('title', s.src + (s.extid && s.extid !== '000' ? ' (ID ' + s.extid + ')' : '') + ' – Merge ' + s.merge + ': ' + (roles[s.merge] || '?'))
-            .text(s.src + ':' + s.merge)));
-   }
 
    // reference list
 
@@ -665,6 +644,7 @@ function vdrsTab($body) {
       $grid);
 
    let canStart = false;          // start script configured
+   let listVersion = 0;           // released version of the central channel list
    let jobs = null;               // pending timer jobs (shown at the epgd while it is busy)
    let pollTimer = null;          // refresh of the epgd card while it is busy (no push from the server)
    let watchUntil = 0;            // after 'EPG-Update starten' poll until the epgd reports busy
@@ -681,6 +661,7 @@ function vdrsTab($body) {
       try {
          const [data] = await busy(Promise.all([get('data/vdrs?all=1&probe=1'), loadJobs()]));
          canStart = !!data.vdrstart;
+         listVersion = data.channellistversion || 0;
          const vdrs = Object.entries(data.vdrs || {}).map(([uuid, v]) => ({ uuid, ...v }))
             .sort((a, b) => (a.uuid === 'epgd' ? -1 : b.uuid === 'epgd' ? 1 : 0)
                || (a.state === 'attached' ? 0 : 1) - (b.state === 'attached' ? 0 : 1)
@@ -756,6 +737,9 @@ function vdrsTab($body) {
       add('Gemeinsame Aufnahmen', isEpgd ? null : v.usecommonrecfolder ? 'ja' : 'nein');
       add('Videoverzeichnis', v.videodir);
 
+      if (!isEpgd && listVersion && v.channelsync)
+         add('Kanalliste', channelSyncState(v));
+
       if (v.videototal) {
          const used = v.videototal - (v.videofree || 0);
          add('Belegung', $('<div class="vdr-disk">').append(
@@ -767,6 +751,7 @@ function vdrsTab($body) {
          $('<h3 class="vdr-head">').append(icon(isEpgd ? 'disk' : 'tv'), $('<span>').text(v.name || v.uuid),
             $('<span class="badge vdr-state">').text(isEpgd ? 'epgd' : v.state || '?')),
          $('<dl class="kv">').append(kv),
+         !isEpgd && listVersion && v.dbapi >= 9 ? channelSyncOption(v) : null,
          isEpgd ? $('<div class="btn-row">').append(
             $('<button type="button" class="btn">').attr('title', 'Startet jetzt den EPG-Update-Lauf (Download bei den Providern, Abgleich, ...), sonst automatisch alle UpdateTime Stunden.\nNur im Zustand standby möglich.')
                .prop('disabled', v.state !== 'standby').append(icon('refresh'), $('<span>').text('EPG-Update starten'))
@@ -776,6 +761,90 @@ function vdrsTab($body) {
             startButton(v, st, 'btn-ok'),
             $('<span class="dl-spacer">'),
             $('<button type="button" class="btn btn-danger">').append(icon('trash'), $('<span>').text(tr.del)).on('click', () => remove(v))));
+   }
+
+   // central channel list: state of the last sync ('sorted=85 missing=1 local=3 added=2 ...' or 'error=...')
+
+   function channelSyncState(v) {
+      const res = Object.fromEntries((v.channelsyncstate || '').split(' ').filter(Boolean).map((t) => t.split('=')));
+      const errors = { nomatch: 'kein Kanal der Liste ist auf dem VDR vorhanden oder empfangbar, nichts geändert', backup: 'Sicherung der channels.conf fehlgeschlagen, nichts geändert' };
+      const $s = $('<span>');
+
+      if (res.error)
+         return $s.addClass('state-wait').text('Fehler: ' + (errors[res.error] || res.error));
+
+      if (v.channellistver !== listVersion)
+         return $s.addClass('state-wait').text('neue Version noch nicht übernommen');
+
+      const missing = (+res.missing || 0) - (+res.foreign || 0) - (+res.invalid || 0);
+
+      return $s.append($('<span class="state-ok">').text('aktuell'),
+         $('<div class="small dim">').text([+res.sorted ? res.sorted + ' sortiert' : null,
+            +res.added ? res.added + ' angelegt' : null,
+            +res.updated ? res.updated + ' aktualisiert' : null,
+            +res.deleted ? res.deleted + ' gelöscht' : null,
+            +res.foreign ? res.foreign + ' nicht empfangbar' : null,
+            +res.invalid ? res.invalid + ' mit ungültigen Daten' : null,
+            missing > 0 ? missing + ' fehlen auf dem VDR' : null,
+            +res.local ? res.local + ' nicht in der Liste (Gruppe Lokal)' : null].filter(Boolean).join(', ')),
+         +res.deferred ? $('<div class="small dim">').text(res.deferred + ' noch nicht gelöscht, weil benutzt (Timer, laufender Kanal, Übertragung oder OSD offen), wird alle 5 Minuten erneut versucht') : null,
+         +res.blocked ? $('<div class="small state-wait vdr-blocked">').append(
+            $('<span>').text(res.blocked + ' Kanäle nicht gelöscht: mehr als ein Viertel der Kanäle dieses VDR.'),
+            $('<button type="button" class="btn">').append(icon('trash'), $('<span>').text('Trotzdem löschen')).on('click', () => deleteBlocked(v, res.blocked))) : null,
+         res.auto ? $('<div class="small state-wait">').text('Der VDR legt selbst neue Kanäle an (Kanäle aktualisieren = ' + res.auto
+            + ' im VDR-Setup), beim Sortieren landen sie in der Gruppe Lokal. Empfohlen: höchstens „Namen und PIDs“.') : null);
+   }
+
+   // delete once without the limit of epg2vdr (bit 8)
+
+   async function deleteBlocked(v, count) {
+      if (!await confirmBox('Auf ' + v.name + ' werden ' + count + ' Kanäle gelöscht, die nicht in der zentralen Kanalliste stehen. Fortfahren?', 'Kanäle löschen'))
+         return;
+
+      try {
+         await busy(post('data/save-vdr', { uuid: v.uuid, channelsync: v.channelsync | 8 }));
+         toast(tr.dataSaved);
+         setTimeout(() => { if (!stopped) load(); }, 2500);
+      }
+      catch (e) { toastError(e); }
+   }
+
+   // options of a VDR, bitmask 'channelsync'
+
+   function channelSyncOption(v) {
+      const options = [
+         { bit: 1, label: 'Fehlende Kanäle anlegen und vorhandene aktualisieren',
+            confirm: 'Auf ' + v.name + ' werden ab jetzt Kanäle der zentralen Kanalliste angelegt, die dort fehlen und empfangbar sind, und die Empfangsdaten vorhandener Kanäle aktualisiert.' },
+         { bit: 2, label: 'Kanäle nach der zentralen Kanalliste sortieren',
+            confirm: 'Die Kanalliste von ' + v.name + ' wird ab jetzt nach der zentralen Kanalliste sortiert. Kanäle, die dort fehlen, kommen ans Ende in die Gruppe „Lokal“.' },
+         { bit: 4, label: 'Kanäle löschen, die nicht in der zentralen Kanalliste stehen',
+            confirm: 'Auf ' + v.name + ' werden ab jetzt Kanäle gelöscht, die nicht in der zentralen Kanalliste stehen (nur Quellen, die in der Liste vorkommen). '
+               + 'Kanäle mit Timer und gerade benutzte bleiben, bis sie frei sind.' }];
+
+      return $('<div class="vdr-sync">').append(options.map((o) => {
+         const cb = checkbox(o.label, v.channelsync & o.bit);
+
+         cb.$cb.on('change', async function () {
+            const on = this.checked;
+
+            if (on && !await confirmBox(o.confirm, 'Kanalliste übernehmen')) {
+               this.checked = false;
+               return;
+            }
+
+            const sync = (on ? v.channelsync | o.bit : v.channelsync & ~o.bit) & 7;
+
+            try {
+               await busy(post('data/save-vdr', { uuid: v.uuid, channelsync: sync }));
+               v.channelsync = sync;
+               toast(tr.dataSaved);
+               setTimeout(() => { if (!stopped) load(); }, sync ? 2500 : 0);       // time for the VDR to apply it
+            }
+            catch (e) { this.checked = !on; toastError(e); }
+         });
+
+         return cb.$el;
+      }));
    }
 
    async function updateEpg() {

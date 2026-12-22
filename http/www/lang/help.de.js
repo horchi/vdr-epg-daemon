@@ -347,17 +347,37 @@ export const sections = [
          <div id="h_optChannels">
             <h4>Kanäle</h4>
             <ul>
-               <li>Reihenfolge per Ziehen am Griff ändern (auch per Touch), jeweils innerhalb einer Gruppe –
-                   die Liste ist nach den Kanalgruppen geordnet.</li>
                <li>Der Haken steuert die Anzeige im Web-Interface.</li>
-               <li>Name und Gruppe kommen aus der Kanalliste des VDR (epg2vdr mit aktivem EPG-Handler) und passen so
-                   zu den Kanallogos des OSD; sie werden hier nur angezeigt.</li>
+               <li>Der Name kommt aus der Kanalliste des VDR (epg2vdr mit aktivem EPG-Handler) und passt so zu den Kanallogos
+                   des OSD, er wird hier nur angezeigt.</li>
                <li>Rechts stehen die Quellen des Kanals mit ihrem Merge-Wert aus der channelmap
                    (0 kein Merge, 1 führend, 2 Fallback, 3 Fallback + Bilder, siehe <i>EPG Merge</i>).</li>
                <li>Ein Klick auf das Logo zeigt, wie es gesucht wird (Schlüssel, Verzeichnis, Datei).</li>
                <li>Filter und die Aktionen <i>Alle sichtbar</i> / <i>Alle ausblenden</i> wirken auf die gefilterten Kanäle.</li>
-               <li>Über die <i>Referenzliste</i> (channels.conf eines VDR oder eingefügter Text) kann die Reihenfolge
-                   übernommen werden.</li>
+            </ul>
+            <h5>Zentrale Kanalliste</h5>
+            <ul>
+               <li>Beim ersten Öffnen der Seite werden die Kanäle einmalig vom Master-VDR geholt (inkl. Empfangsdaten), die
+                   bisherige Reihenfolge der Weboberfläche bleibt erhalten. Danach wird die Liste hier gepflegt. An den VDRs
+                   ändert sich dadurch noch nichts.</li>
+               <li>Kanäle lassen sich an jede Stelle ziehen, auch in eine andere Gruppe (oder über das Ordner-Symbol).
+                   Am Griff einer Gruppe wird die ganze Gruppe verschoben.</li>
+               <li>Gruppen können angelegt, umbenannt und aufgelöst werden. Mit <i>Kanalnummern ab</i> beginnt die Gruppe bei
+                   dieser Nummer.</li>
+               <li><b>Speichern</b> gibt die Liste frei. VDRs, bei denen das unter <i>VDRs</i> eingeschaltet ist, übernehmen
+                   sie (verbundene sofort oder nach wenigen Minuten, andere beim nächsten Start).</li>
+               <li><b>channelpedia …</b> importiert neue Kanäle und geänderte Empfangsdaten von channelpedia.yavdr.com, der Name
+                   vorhandener Kanäle bleibt erhalten. Kanäle, die schon in der Liste sind, sind als <i>vorhanden</i> markiert.
+                   Radio, verschlüsselte und vorhandene Kanäle lassen sich ein- und ausblenden. Der Filter ist ein regulärer
+                   Ausdruck für Name oder Gruppe (z.B. <code>^sat|hd$</code>). Übernommen wird erst mit dem Speichern. EPG vom
+                   epgd bekommen neue Kanäle nur, wenn sie in der <code>channelmap.conf</code> einer Quelle zugeordnet sind.</li>
+               <li>Das Papierkorb-Symbol entfernt einen Kanal beim nächsten Speichern aus der Liste, bis dahin lässt es sich
+                   zurücknehmen. Auf den VDRs wird er nur gelöscht, wenn das dort eingeschaltet ist.</li>
+               <li><b>Vom VDR übernehmen</b> ersetzt die Liste durch die des Master-VDR, inkl. dessen Reihenfolge und Gruppen.</li>
+               <li><i>Nicht in der Kanalliste</i>: Kanäle, die nur in der channelmap stehen.</li>
+               <li>Antwortet kein Master-VDR, kann die Liste nicht geholt werden. Bis dahin lassen sich Kanäle nur innerhalb ihrer
+                   Gruppe verschieben, die Reihenfolge kann über die <i>Referenzliste</i> (channels.conf eines VDR oder eingefügter
+                   Text) übernommen werden.</li>
             </ul>
          </div>
          <div id="h_optVdrs">
@@ -365,6 +385,25 @@ export const sections = [
             <ul>
                <li>Alle Einträge der Tabelle vdrs: die VDRs mit epg2vdr und der epgd selbst.</li>
                <li>Ein gelöschter VDR trägt sich beim nächsten Start bzw. Update von epg2vdr wieder ein.</li>
+               <li><b>Fehlende Kanäle anlegen und vorhandene aktualisieren</b>: Der VDR legt Kanäle der zentralen Kanalliste an,
+                   die ihm fehlen, aber nur wenn er ihre Quelle (z.B. S19.2E) empfangen kann. Bei vorhandenen aktualisiert er die
+                   Empfangsdaten, außer denen, die VDR selbst pflegt (VDR-Setup <i>Kanäle aktualisieren</i>). Ohne das Sortieren
+                   kommen neue Kanäle ans Ende ihrer Gruppe.</li>
+               <li><b>Kanäle nach der zentralen Kanalliste sortieren</b>: Der VDR übernimmt Reihenfolge und Gruppen der unter
+                   <i>Kanäle</i> gepflegten Liste. Kanäle, die nicht in der Liste
+                   stehen, kommen ans Ende in die Gruppe <i>Lokal</i>. Der vorherige Stand liegt auf dem VDR neben der channels.conf als
+                   <code>channels.conf.epg2vdr.bak</code>.</li>
+               <li><b>Kanäle löschen, die nicht in der zentralen Kanalliste stehen</b>: Nur Kanäle, deren Quelle (z.B. S19.2E) in der
+                   Liste vorkommt. Kanäle mit Timer, der laufende Kanal und gerade übertragene bleiben, bis sie frei sind.
+                   Wäre mehr als ein Viertel der Kanäle betroffen, löscht der VDR nichts und die Karte bietet
+                   <i>Trotzdem löschen</i> an. Der Stand davor liegt in <code>channels.conf.epg2vdr.bak</code>, der vorletzte in
+                   <code>channels.conf.epg2vdr.bak.1</code>.</li>
+               <li>Diese drei Schalter erscheinen, sobald eine Kanalliste gespeichert ist und der VDR mit epg2vdr ab 1.2.29 verbunden
+                   war. Änderungen wirken bei einem laufenden VDR sofort (spätestens nach 5 Minuten), sonst beim nächsten Start.
+                   Ausschalten macht nichts rückgängig.</li>
+               <li><b>Kanalliste</b> zeigt das letzte Ergebnis. Benutzte Kanäle (auch bei offenem OSD) löscht der VDR später, er
+                   versucht es alle 5 Minuten erneut. Legt der VDR selbst Kanäle an (VDR-Setup <i>Kanäle aktualisieren</i> mit neuen
+                   Kanälen oder Transpondern), wird davor gewarnt: Beim Sortieren landen sie in der Gruppe <i>Lokal</i>.</li>
                <li>Bei nicht verbundenen VDRs prüft epghttpd den SVDRP-Port: <i>Host aus</i> (keine Antwort),
                    <i>Host an, VDR aus</i> (Verbindung abgelehnt) oder <i>VDR läuft, nicht verbunden</i>.</li>
                <li><b>Wecken</b> schickt bei ausgeschaltetem Host ein Wake-on-LAN (nur mit bekannter MAC-Adresse).

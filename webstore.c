@@ -5,6 +5,11 @@
  *
  */
 
+#include <algorithm>
+#include <map>
+#include <set>
+#include <vector>
+
 #include "lib/python.h"
 
 #include "httpd.h"
@@ -60,6 +65,345 @@ int cEpgHttpd::storeChannels(json_t* jInData, json_t* response)
    }
 
    connection->commit();
+
+   return buildResponse(response, MHD_HTTP_OK, "stored");
+}
+
+//***************************************************************************
+// Channel Of Line
+//  - check a line of the channels.conf and get id and name of the channel
+//      name,short;provider:freq:param:source:srate:vpid:apid:tpid:ca:sid:nid:tid:rid
+//***************************************************************************
+
+static int channelOfLine(const char* line, std::string& id, std::string& name)
+{
+   std::vector<std::string> fields {""};
+
+   for (const char* p = line; *p; p++)
+   {
+      if ((unsigned char)*p < ' ')
+         return fail;
+
+      if (*p == ':')
+         fields.push_back("");
+      else
+         fields.back() += *p;
+   }
+
+   if (fields.size() != 13)
+      return fail;
+
+   for (const auto& f : fields)
+   {
+      if (f.empty())
+         return fail;
+   }
+
+   for (int i : {1, 4, 9, 10, 11, 12})                // freq, srate, sid, nid, tid, rid
+   {
+      if (fields[i].length() > 9 || fields[i].find_first_not_of("0123456789") != std::string::npos)
+         return fail;
+   }
+
+   const int sid = atoi(fields[9].c_str());
+   const int nid = atoi(fields[10].c_str());
+   const int tid = atoi(fields[11].c_str());
+   const int rid = atoi(fields[12].c_str());
+
+   if (!sid || (!nid && !tid))                        // without nid and tid VDR builds the id by the transponder
+      return fail;
+
+   id = fields[3] + "-" + std::to_string(nid) + "-" + std::to_string(tid) + "-" + std::to_string(sid);
+
+   if (rid)
+      id += "-" + std::to_string(rid);
+
+   name = fields[0].substr(0, fields[0].find(';'));
+
+   size_t p = name.rfind(',');
+
+   if (p != std::string::npos)
+      name.erase(p);
+
+   std::replace(name.begin(), name.end(), '|', ':');
+
+   return name.empty() ? fail : success;
+}
+
+//***************************************************************************
+// Save Channel List
+//  - replace the central channel list (channellist), take order, visibility and group
+//    to the channelmap and release the list as new version for the VDRs
+//
+//  { "version": <version the changes are based on>,
+//    "entries": [ { "type": "G", "name": "HD", "number": 0 },
+//                 { "type": "C", "id": "S19.2E-1-1019-10301", "visible": 1 }, ... ],
+//    "others":  [ { "id": ..., "visible": 1 }, ... ] }     - channels of the channelmap only
+//***************************************************************************
+
+int cEpgHttpd::saveChannelList(json_t* jInData, json_t* response)
+{
+   struct Entry
+   {
+      std::string id;         // empty for groups
+      std::string name;
+      std::string group;      // name of the group without decoration
+      std::string data;
+      int number {0};
+      int visible {0};
+   };
+
+   json_t* jEntries = json_object_get(jInData, "entries");
+   json_t* jOthers = json_object_get(jInData, "others");
+   const size_t maxName = channelListDb->getField("NAME")->getSize();
+   long int version {0};
+
+   if (!json_is_array(jEntries))
+      return buildResponse(response, MHD_HTTP_BAD_REQUEST, "Error: Got unexpected json object");
+
+   connection->startTransaction();
+
+   // list changed by someone else in the meantime?
+
+   getParameter("epgd", "channelListVersion", version);
+
+   if (version != (long)json_integer_value(json_object_get(jInData, "version")))
+   {
+      connection->rollback();
+      return buildResponse(response, MHD_HTTP_CONFLICT, "Die Kanalliste wurde inzwischen geändert, bitte die Seite neu laden");
+   }
+
+   // the tuning data is part of the request only for new and updated channels, for all others take it from the actual list
+
+   std::map<std::string,Entry> known;
+
+   channelListDb->clear();
+
+   for (int f = selectChannelList->find(); f; f = selectChannelList->fetch())
+   {
+      if (!channelListDb->hasCharValue("TYPE", 'C'))
+         continue;
+
+      Entry e;
+      e.id = channelListDb->getStrValue("CHANNELID");
+      e.name = channelListDb->getStrValue("NAME");
+      e.data = channelListDb->getStrValue("DATA");
+      known[e.id] = e;
+   }
+
+   selectChannelList->freeResult();
+
+   // check the request
+
+   std::vector<Entry> entries;
+   std::set<std::string> used;
+   std::string group;
+   size_t index;
+   json_t* o;
+
+   json_array_foreach(jEntries, index, o)
+   {
+      const char* type = getStringFromJson(o, "type", "");
+
+      if (*type == 'G')
+      {
+         Entry e;
+         e.name = getStringFromJson(o, "name", "");
+         e.number = std::max(getIntFromJson(o, "number", 0), 0);
+
+         if (e.name.empty() || e.name.length() > maxName || e.name.find_first_of("\r\n") != std::string::npos)
+         {
+            connection->rollback();
+            return buildResponse(response, MHD_HTTP_BAD_REQUEST, "Ungültiger Gruppenname '%s'", e.name.c_str());
+         }
+
+         std::string text = e.name;
+         std::replace(text.begin(), text.end(), ':', '|');       // like VDR
+         e.data = ":" + (e.number ? "@" + std::to_string(e.number) + " " : "") + text;
+
+         // decoration prefix like '->', see epg2vdr
+
+         size_t start = e.name.find_first_not_of("->=*~ ");
+         group = start == std::string::npos ? "" : e.name.substr(start);
+         entries.push_back(e);
+      }
+      else
+      {
+         const char* id = getStringFromJson(o, "id", "");
+         const char* data = getStringFromJson(o, "data", "");
+
+         if (!isEmpty(data))
+         {
+            Entry e;
+
+            if (channelOfLine(data, e.id, e.name) != success || e.id != id || e.name.length() > maxName ||
+                strlen(data) > (size_t)channelListDb->getField("DATA")->getSize())
+            {
+               connection->rollback();
+               return buildResponse(response, MHD_HTTP_BAD_REQUEST, "Ungültige Empfangsdaten für Kanal '%s'", id);
+            }
+
+            e.data = data;
+            known[e.id] = e;
+         }
+
+         auto it = known.find(id);
+
+         if (it == known.end() || !used.insert(id).second)
+         {
+            connection->rollback();
+            return buildResponse(response, MHD_HTTP_BAD_REQUEST, "Kanal '%s' ist unbekannt oder doppelt", id);
+         }
+
+         Entry e = it->second;
+         e.visible = getIntFromJson(o, "visible", 1);
+         e.group = group;
+         entries.push_back(e);
+      }
+   }
+
+   if (used.empty())
+   {
+      connection->rollback();
+      return buildResponse(response, MHD_HTTP_BAD_REQUEST, "Die Kanalliste ist leer");
+   }
+
+   // store
+
+   int status = channelListDb->truncate();
+   int pos {0};
+   int order {0};
+
+   for (const auto& e : entries)
+   {
+      if (status != success)
+         break;
+
+      channelListDb->clear();
+      channelListDb->setValue("POS", ++pos);
+      channelListDb->setCharValue("TYPE", e.id.empty() ? 'G' : 'C');
+      channelListDb->setValue("CHANNELID", e.id.c_str());
+      channelListDb->setValue("NAME", e.name.c_str());
+      channelListDb->setValue("NUMBER", e.number);
+      channelListDb->setValue("DATA", e.data.c_str());
+      status += channelListDb->insert();
+
+      if (e.id.empty())
+         continue;
+
+      mapDb->clear();
+      mapDb->setValue("CHANNELID", e.id.c_str());
+      mapDb->setValue("ORDER", ++order);
+      mapDb->setValue("VISIBLE", e.visible);
+      mapDb->setValue("CHANNELGROUP", e.group.c_str());
+      status += updateMapByList->execute();
+      updateMapByList->freeResult();
+   }
+
+   json_array_foreach(jOthers, index, o)
+   {
+      const char* id = getStringFromJson(o, "id", "");
+
+      if (isEmpty(id) || used.count(id))
+         continue;
+
+      mapDb->clear();
+      mapDb->setValue("CHANNELID", id);
+      mapDb->setValue("ORDER", ++order);
+      mapDb->setValue("VISIBLE", getIntFromJson(o, "visible", 1));
+      status += updateMap->execute();
+      updateMap->freeResult();
+   }
+
+   // release, the version has to be newer than the entries
+
+   version = std::max((long)time(0), version + 1);
+
+   if (status == success)
+      status = setParameter("epgd", "channelListVersion", version);
+
+   if (status != success)
+   {
+      connection->rollback();
+      return buildResponse(response, MHD_HTTP_INTERNAL_SERVER_ERROR, "Speichern der Kanalliste fehlgeschlagen");
+   }
+
+   connection->commit();
+
+   tell(eloInfo, "Stored channel list version %ld with %zu channels and %zu groups", version,
+        used.size(), entries.size() - used.size());
+
+   triggerVdrs("CHANNELS", "epg2vdr");
+
+   return buildResponse(response, MHD_HTTP_OK, "stored");
+}
+
+//***************************************************************************
+// Init Channel List
+//  - ask the master VDR to store its channels as central channel list,
+//    it's done asynchronous by epg2vdr
+//***************************************************************************
+
+int cEpgHttpd::initChannelList(json_t* jInData, json_t* response)
+{
+   int force = json_is_true(json_object_get(jInData, "force"));
+   int count {0};
+   char result[512+TB] {};
+
+   channelListDb->countWhere("", count);
+
+   if (count && !force)
+      return buildResponse(response, MHD_HTTP_CONFLICT, "Es gibt bereits eine Kanalliste");
+
+   vdrDb->clear();
+
+   int found = selectMasterVdr->find();
+   std::string name = found ? vdrDb->getStrValue("NAME") : "";
+   std::string ip = found ? vdrDb->getStrValue("IP") : "";
+   int port = found ? vdrDb->getIntValue("SVDRP") : 0;
+
+   selectMasterVdr->freeResult();
+
+   if (!found)
+      return buildResponse(response, MHD_HTTP_NOT_FOUND, "Kein verbundener Master-VDR gefunden");
+
+   if (triggerVdr(ip.c_str(), port, "CHANNELSINIT", "epg2vdr", force ? "FORCE" : "", result) != success)
+      return buildResponse(response, MHD_HTTP_BAD_GATEWAY, "VDR '%s' hat die Anfrage nicht angenommen %s", name.c_str(), result);
+
+   return buildResponse(response, MHD_HTTP_OK, "%s", name.c_str());
+}
+
+//***************************************************************************
+// Save Vdr
+//  - options of a VDR: 'channelsync', bitmask see epg.dat, additional 8: delete once without limit
+//***************************************************************************
+
+int cEpgHttpd::saveVdr(json_t* jInData, json_t* response)
+{
+   const char* uuid = getStringFromJson(jInData, "uuid", "");
+   int sync = getIntFromJson(jInData, "channelsync", na);
+
+   if (isEmpty(uuid) || strcmp(uuid, "epgd") == 0 || sync < 0 || sync > 15)
+      return buildResponse(response, MHD_HTTP_BAD_REQUEST, "Error: Got unexpected json object");
+
+   // update only this columns, the others are maintained by epg2vdr
+   //  - reset the version to apply the list with the new options
+
+   if (connection->query("update vdrs set channelsync = %d, channellistver = 0 where uuid = '%s'",
+                         sync, connection->escapeSqlString(uuid).c_str()) != success)
+   {
+      connection->errorSql(connection, "saveVdr()");
+      return buildResponse(response, MHD_HTTP_INTERNAL_SERVER_ERROR, "Speichern fehlgeschlagen");
+   }
+
+   const char* p {};
+   int port {0};
+
+   if (ipOfVdr(uuid, p, port) && port > 0 && !isEmpty(p))
+   {
+      std::string ip = p;
+      triggerVdr(ip.c_str(), port, "CHANNELS", "epg2vdr");
+   }
 
    return buildResponse(response, MHD_HTTP_OK, "stored");
 }

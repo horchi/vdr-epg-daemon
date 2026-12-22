@@ -23,6 +23,17 @@ export function stickyBar($bar) {
 }
 
 // ---------------------------------------------------------------------------
+// save button, always visible at the bottom of the page
+
+export function saveBar(onSave) {
+   return $('<div class="save-bar">').append(saveButton(onSave));
+}
+
+export function saveButton(onSave) {
+   return $('<button type="button" class="btn btn-primary">').append(icon('check'), $('<span>').text(tr.save)).on('click', onSave);
+}
+
+// ---------------------------------------------------------------------------
 // toast
 
 let $toasts = null;

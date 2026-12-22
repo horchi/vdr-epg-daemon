@@ -425,28 +425,38 @@ int cEpgd::initDb()
 
       if (vdrDb->exist())
       {
-         vdrDb->open();
-         vdrDb->clear();
-         vdrDb->setValue("UUID", "epgd");
-         vdrDb->find();
-         int lastApi = vdrDb->getIntValue("DBAPI");
-         vdrDb->close();
+         // query only this column, others of the dictionary may be missing up to checkDbDdl()
+         //  - never migrate if the version is unknown due to an error!
+
+         int lastApi {0};
+         int state = vdrDb->countWhere("uuid = 'epgd'", lastApi, "ifnull(max(dbapi), 0)");
+
          delete vdrDb;
          vdrDb = nullptr;
 
-         // database migration
-
-         if (lastApi < 7)
+         if (state != success)
          {
-            if (migrateFromDbApi6() != success)
-               return fail;
+            tell("Error: Can't detect the version of the database, aborting");
+            return fail;
          }
 
-         if (lastApi < 8)
+         tell(eloInfo, "Database has version %d, expected %d", lastApi, DB_API);
+
+         // the migration of databases older than 8 (epgd < 1.3.1, 2023) is not supported anymore
+         //  - 0: no epgd entry, e.g. first start was interrupted
+
+         if (lastApi > 0 && lastApi < 8)
          {
-            if (migrateFromDbApi7() != success)
-               return fail;
+            tell("Fatal: Database version %d is too old, update to epgd 1.4.32 first (once started it migrates "
+                 "the database) or create a new database, aborting", lastApi);
+            return abrt;
          }
+
+         // if (lastApi < 7 && migrateFromDbApi6() != success)
+         //    return fail;
+
+         // if (lastApi < 8 && migrateFromDbApi7() != success)
+         //    return fail;
       }
 
       if ((status = checkDbDdl()) == abrt)
@@ -1114,6 +1124,8 @@ int cEpgd::exitDb()
    return done;
 }
 
+#if 0    // old migrations, see initDb()
+
 //***************************************************************************
 // Migrate From DB API 6
 //***************************************************************************
@@ -1184,6 +1196,8 @@ int cEpgd::migrateFromDbApi7()
 
    return success;
 }
+
+#endif
 
 //***************************************************************************
 // Helper

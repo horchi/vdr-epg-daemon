@@ -26,6 +26,7 @@ conjunction with this software is allowed.
 - [epgd Update](#epgd-update)
 - [Starting epgd and init scripts](#starting-epgd-and-init-scripts)
 - [epgd Configuration](#epgd-configuration)
+- [Central channel list](#central-channel-list)
 - [Streaming in the browser (recordings and live TV)](#streaming-in-the-browser-recordings-and-live-tv)
 - [Hints / Pitfalls](#hints--pitfalls)
 - [MariaDB Hints](#mariadb-hints)
@@ -247,6 +248,11 @@ If a table alter is required, the epgd alters and creates the tables automatical
 `epg.dat` is installed in the config directory). Therefore always start the epgd before starting the epghttpd and the
 VDR after an update. Please be patient, the alter can take some time depending on the size of the table!
 
+If the DB-API version changed (see `HISTORY.h`) all VDRs need the matching version of the epg2vdr plugin, older ones
+refuse the database (no EPG and no timers) until they are updated. epgd 1.4.33 needs epg2vdr >= 1.2.29.
+
+Databases of an epgd older than 1.3.1 have to be migrated by epgd 1.4.32 first, start it once before the update.
+
 ## Starting epgd and init scripts
 
 There are many ways to start epgd. For a first try or debugging sessions you may want to start it simply by typing
@@ -307,6 +313,27 @@ have been put to `./contrib`, hopefully serving your needs (or at least giving y
 
 If you are using some kind of pattern driven logfile parsing software like logchecker you may want to use
 `./contrib/epgd.ignore`.
+
+## Central channel list
+
+The channels and groups of all VDRs can be maintained in the web interface (*Einstellungen → Kanäle*) and are applied by
+the epg2vdr plugin, there is no need to edit the `channels.conf` of each VDR.
+
+- All VDRs need epg2vdr >= 1.2.29.
+- The list is taken once from the master VDR (the one with the active EPG handler), from then on the list in the
+  database is the original.
+- New channels and changed tuning data can be imported from [channelpedia](https://channelpedia.yavdr.com). To get
+  EPG by epgd new channels have to be added to the `channelmap.conf`.
+- Saving releases the list. What a VDR does with it is selected per VDR (*Einstellungen → VDRs*), by default nothing:
+  - add missing channels and update existing ones (only channels of a source the VDR can receive; names, PIDs and
+    transponders are not touched as far as VDR maintains them itself, see the VDR setup option *Update channels*)
+  - sort the channels like the list, all others are moved to the group *Lokal* at the end
+  - delete channels which are not in the list (never channels in use, e.g. by a timer; if it would be more than a quarter
+    of the channels it has to be confirmed in the web interface)
+- Running VDRs apply it immediately, all others at the next start.
+- Before each change the plugin stores the old list beside the `channels.conf` of the VDR as
+  `channels.conf.epg2vdr.bak`, the previous backup is kept as `channels.conf.epg2vdr.bak.1`.
+- VDR should not add channels by itself (*Update channels* at most *names and PIDs*).
 
 ## Streaming in the browser (recordings and live TV)
 
