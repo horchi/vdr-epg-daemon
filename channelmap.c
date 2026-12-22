@@ -133,6 +133,9 @@ int cEpgd::loadChannelmap()
       free(extid);
    }
 
+   if (status == success)
+      updateMapOrder();
+
    connection->commit();
    cmfile.close();
    free(path);
@@ -140,6 +143,38 @@ int cEpgd::loadChannelmap()
    tell(eloInfo, "%d channel mappings read.", count);
 
    return status;
+}
+
+//***************************************************************************
+// Update Map Order
+//  - take the order of the central channel list (if there is a released one), the
+//    web interface does the same on saving the list -> here for rows added since then
+//***************************************************************************
+
+int cEpgd::updateMapOrder()
+{
+   long int version {0};
+   int unreleased {0};
+   cDbTable list(connection, "channellist");
+
+   getParameter("epgd", "channelListVersion", version);
+
+   if (version <= 0)
+      return done;
+
+   if (list.countWhere(("updsp > " + std::to_string(version)).c_str(), unreleased) != success || unreleased)
+      return done;
+
+   if (connection->query("update channelmap m join "
+                         "(select a.channelid, (select count(1) from channellist b where b.type = 'C' and b.pos <= a.pos) n "
+                         " from channellist a where a.type = 'C') l on l.channelid = m.channelid "
+                         "set m.ord = l.n where not (m.ord <=> l.n)") != success)
+   {
+      connection->errorSql(connection, "updateMapOrder()");
+      return fail;
+   }
+
+   return success;
 }
 
 //***************************************************************************

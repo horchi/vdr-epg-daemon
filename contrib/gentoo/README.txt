@@ -5,7 +5,7 @@ ebuild herunterladen:
 
 
 cd /tmp
-git clone git://projects.vdr-developer.org/vdr-epg-daemon.git 
+git clone https://github.com/horchi/vdr-epg-daemon.git 
 
 Dann der "/etc/portage/make.conf" folgenden Eintrag hinzuf?gen:
 
@@ -54,7 +54,7 @@ rc-update add epgd default
 Damit ist der Serverteil erledigt, jetzt muss noch das epg2vdr Plugin installiert werden:
 
 cd /usr/local/src/VDR/PLUGINS/src
-git clone git://projects.vdr-developer.org/vdr-plugin-epg2vdr.git epg2vdr-git
+git clone https://github.com/horchi/vdr-plugin-epg2vdr.git epg2vdr-git
 ln -svfn epg2vdr-git epg2vdr
 cd epg2vdr
 make all

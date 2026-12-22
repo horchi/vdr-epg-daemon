@@ -223,6 +223,7 @@ class cEpgd : public cFrame, public cSystemNotification
       void setState(cEpgdState::State state, time_t lastUpdate = 0, int silent = no);
 
       int loadChannelmap();
+      int updateMapOrder();
       int updateMapRow(char* extid, const char* source, const char* chan, int merge, int vps);
       int applyChannelmapChanges();
       int checkConnection();

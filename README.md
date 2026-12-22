@@ -8,8 +8,8 @@ This daemon is used to download EPG data from the internet and manage it in a Ma
 | SQL/Procedures | Christian Kaiser |
 | Documentation | Ingo Prochaska |
 
-- Homepage: http://projects.vdr-developer.org/projects/vdr-epg-daemon
-- Source code: http://projects.vdr-developer.org/git/vdr-epg-daemon.git
+- Homepage: https://github.com/horchi/vdr-epg-daemon
+- Source code: https://github.com/horchi/vdr-epg-daemon.git
 
 This software is released under the GPL, version 2 (see [COPYING](COPYING)).
 Additionally, compiling, linking, and/or using the OpenSSL toolkit in
@@ -79,7 +79,7 @@ xyz:373:3 = S19.2E-1-1019-10301   // fall-back + picture donor
 Get the source - probably done, when you are reading this locally:
 
 ```sh
-git clone git://projects.vdr-developer.org/vdr-epg-daemon.git
+git clone https://github.com/horchi/vdr-epg-daemon.git
 ```
 
 Update the source:

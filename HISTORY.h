@@ -4,7 +4,7 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.33"
+#define _VERSION     "1.4.34"
 #define VERSION_DATE "22.12.2026"
 #define DB_API       9
 
@@ -16,6 +16,10 @@
 
 /*
  * ------------------------------------
+
+2026-12-22: version 1.4.34 (horchi)
+   - Change: channelmap, new channels take the order of the central channel list
+   - Change: updated project links in README
 
 2026-12-22: version 1.4.33 (horchi)
    - Added: webif, central channel list with groups for all VDRs (needs epg2vdr >= 1.2.29)
