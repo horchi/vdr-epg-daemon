@@ -57,17 +57,19 @@ export function epgdState(v, jobs = null) {
    return { busy: true, blocking: !b.free, long, text: v.state + ' – ' + b.label + since, wait };
 }
 
-// dot and text of the epgd as shown on the overview and in the top bar
-//   -> { online, cls, info, wait }
+// dot and text of the epgd as shown on the overview and in the status bar
+//   -> { online, cls, status, info, wait }   info: status with version
 
 export function epgdInfo(v, jobs = null) {
    const es = epgdState(v, jobs);
    const online = v.state !== 'detached';
+   const status = ['Status ' + es.text, v.lastmerge ? 'Merge ' + agoText(v.lastmerge) : ''].filter(Boolean).join(' · ');
 
    return {
       online,
       cls: es.blocking ? (es.long ? 'vs-busy-long' : 'vs-busy') : online ? 'vs-on' : 'vs-off',
-      info: [shortVersion(v), 'Status ' + es.text, v.lastmerge ? 'Merge ' + agoText(v.lastmerge) : ''].filter(Boolean).join(' · '),
+      status,
+      info: [shortVersion(v), status].filter(Boolean).join(' · '),
       wait: es.wait
    };
 }

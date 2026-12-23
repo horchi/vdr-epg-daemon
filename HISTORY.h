@@ -4,7 +4,7 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.35"
+#define _VERSION     "1.4.36"
 #define VERSION_DATE "23.12.2026"
 #define DB_API       9
 
@@ -16,6 +16,9 @@
 
 /*
  * ------------------------------------
+
+2026-12-23: version 1.4.36 (horchi)
+   - Change: webif, state of the epgd moved to a new status bar, with version
 
 2026-12-23: version 1.4.35 (horchi)
    - Added: webif, state of the epgd in the menu bar

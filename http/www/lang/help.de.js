@@ -14,7 +14,7 @@ export const sections = [
          </ul>
          <h4>Bedienung</h4>
          <ul>
-            <li>Der Punkt ganz links oben zeigt den Status des <b>epgd</b> (grün: bereit, gelb: beschäftigt, grau: nicht verbunden), Details als Maus-Hinweis.</li>
+            <li>Die <b>Statusleiste</b> unten zeigt links den Status des <b>epgd</b> (grün: bereit, gelb: beschäftigt, grau: nicht verbunden) und rechts seine Version.</li>
             <li>Oben rechts wählst du den <b>VDR</b>, auf dem umgeschaltet bzw. abgespielt wird.</li>
             <li>Ein Klick auf eine Sendung öffnet die <b>Detailansicht</b> – in der Zeitleiste je nach Einstellung das <b>Infofeld</b>.</li>
             <li>Ein Klick auf das Sender-Logo in der Programm-Ansicht springt ins Magazin zu diesem Sender,

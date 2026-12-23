@@ -19,6 +19,7 @@
    --radius:      10px;
    --radius-sm:   6px;
    --topbar-h:    56px;
+   --statusbar-h: calc(26px + env(safe-area-inset-bottom, 0px));
    --font:        system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
    color-scheme: dark;
 }
@@ -51,7 +52,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-bottom: var(--statusbar-h); }
 
 body {
    margin: 0;
@@ -59,6 +60,7 @@ body {
    color: var(--text);
    font: 15px/1.45 var(--font);
    padding-top: var(--topbar-h);
+   padding-bottom: var(--statusbar-h);
 }
 
 a { color: var(--accent); text-decoration: none; }
@@ -149,10 +151,6 @@ img { max-width: 100%; }
    border-bottom: 1px solid var(--border);
 }
 
-.epgd-state { flex: none; padding: 10px 2px; }   /* larger area for the tooltip */
-.epgd-state[hidden] { display: none; }
-.epgd-state .ov-dot { display: block; margin: 0; }
-
 .brand { display: flex; align-items: center; gap: 8px; color: var(--text); font-weight: 700; font-size: 17px; }
 .brand:hover { text-decoration: none; }
 .brand img { width: 28px; height: 28px; }
@@ -190,6 +188,22 @@ img { max-width: 100%; }
    /* backdrop below the open menu (and the top bar), a tap on it closes the menu */
    body.nav-open::after { content: ""; position: fixed; inset: var(--topbar-h) 0 0 0; z-index: 49; background: rgb(0 0 0 / .3); }
 }
+
+/* ------------------------------------------------------------------------ status bar */
+
+.statusbar {
+   position: fixed; inset: auto 0 0 0; z-index: 40;
+   height: var(--statusbar-h);
+   display: flex; align-items: center; gap: 8px;
+   padding: 0 12px env(safe-area-inset-bottom, 0px);
+   background: var(--bg-elev);
+   border-top: 1px solid var(--border);
+   color: var(--text-dim); font-size: 12px; line-height: 1;
+   white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.statusbar .ov-dot { margin: 0; }
+.sb-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
+.sb-version { flex: none; opacity: .8; }
 
 /* ------------------------------------------------------------------------ layout */
 
@@ -272,7 +286,7 @@ img { max-width: 100%; }
    --mag-col: 200px;
    --mag-axis: 58px;
    display: flex; flex-direction: column;
-   height: calc(100dvh - var(--topbar-h) - 16px);
+   height: calc(100dvh - var(--topbar-h) - var(--statusbar-h) - 16px);
 }
 .mag-ch-select { max-width: 200px; }
 
@@ -366,7 +380,7 @@ img { max-width: 100%; }
 }
 
 @media (max-width: 640px) {
-   .page-magazine { --mag-col: 150px; --mag-axis: 46px; height: calc(100dvh - var(--topbar-h) - 10px); }
+   .page-magazine { --mag-col: 150px; --mag-axis: 46px; height: calc(100dvh - var(--topbar-h) - var(--statusbar-h) - 10px); }
    .mag-ch-select { flex: 1 1 40%; max-width: none; }
    .mag-hour { font-size: 11px; padding-right: 3px; }
    .mag-head .channel img { max-width: 60px; max-height: 32px; }
@@ -384,7 +398,7 @@ img { max-width: 100%; }
    --tl-axis: 38px;                  /* height of the time axis */
    --tl-hour: 240px;                 /* must match SEC_PER_PX in timeline.js */
    display: flex; flex-direction: column;
-   height: calc(100dvh - var(--topbar-h) - 16px);
+   height: calc(100dvh - var(--topbar-h) - var(--statusbar-h) - 16px);
 }
 
 .tl-scroll {
@@ -534,7 +548,7 @@ img { max-width: 100%; }
 }
 
 @media (max-width: 640px) {
-   .page-timeline { --tl-head: 100px; --tl-row: 52px; height: calc(100dvh - var(--topbar-h) - 10px); }
+   .page-timeline { --tl-head: 100px; --tl-row: 52px; height: calc(100dvh - var(--topbar-h) - var(--statusbar-h) - 10px); }
    .tl-head { padding: 0 4px; }
    .tl-head .channel img { width: 56px; height: 32px; }
    .tl-hour { font-size: 11px; }
@@ -915,7 +929,7 @@ img { max-width: 100%; }
 .vdr-disk { display: grid; gap: 4px; padding-top: 6px; }
 .settings-card textarea { width: 100%; height: auto; padding: 8px 10px; resize: vertical; font-family: inherit; }
 .save-bar {
-   position: sticky; bottom: 0; z-index: 5;
+   position: sticky; bottom: var(--statusbar-h); z-index: 5;
    display: flex; justify-content: flex-end; gap: 8px;
    margin-top: 12px; padding: 10px 0;
    pointer-events: none;
@@ -984,7 +998,7 @@ img { max-width: 100%; }
 .logo-info-tried li { display: flex; align-items: center; gap: 6px; }
 .logo-info-tried .icon { width: 14px; height: 14px; flex-shrink: 0; }
 .ch-id { font-size: 12px; font-family: ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ch-ref { position: sticky; top: calc(var(--topbar-h) + var(--tabs-h, 0px) + var(--bar-h, 0px) + 10px); max-height: calc(100dvh - var(--topbar-h) - 100px); display: flex; flex-direction: column; gap: 8px;
+.ch-ref { position: sticky; top: calc(var(--topbar-h) + var(--tabs-h, 0px) + var(--bar-h, 0px) + 10px); max-height: calc(100dvh - var(--topbar-h) - var(--statusbar-h) - 100px); display: flex; flex-direction: column; gap: 8px;
    padding: 12px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); }
 .ch-ref-list { list-style: none; margin: 0; padding: 0; overflow: auto; font-size: 13px; }
 .ch-ref-list li { padding: 3px 0; border-bottom: 1px solid var(--border); }

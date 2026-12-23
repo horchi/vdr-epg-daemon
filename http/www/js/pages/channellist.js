@@ -386,7 +386,7 @@ export function channelListTab($body, list, reload) {
 
       const scroller = setInterval(() => {
          if (lastY < 110) window.scrollBy(0, -12);
-         else if (lastY > window.innerHeight - 50) window.scrollBy(0, 12);
+         else if (lastY > window.innerHeight - 76) window.scrollBy(0, 12);
       }, 30);
 
       $(document).on('pointermove.chdrag', (e) => {

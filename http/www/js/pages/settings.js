@@ -411,7 +411,7 @@ function channelOrderTab($body, error, retry) {
       const $item = $(this).closest('.ch-item').addClass('dragging');
       const scroller = setInterval(() => {
          if (lastY < 70) window.scrollBy(0, -12);
-         else if (lastY > window.innerHeight - 50) window.scrollBy(0, 12);
+         else if (lastY > window.innerHeight - 76) window.scrollBy(0, 12);
       }, 30);
       let lastY = ev.clientY;
 
