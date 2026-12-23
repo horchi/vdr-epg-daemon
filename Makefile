@@ -259,7 +259,24 @@ push: vcheck
 	git tag $(VERSION)
 	git push --tags
 
-commit: vcheck
+# local files which are not in git (forgotten 'git add'?), 'git commit -a' doesn't take them
+
+.PHONY: untracked
+
+untracked:
+	@files=$$(git ls-files --others --exclude-standard); \
+	if test -n "$$files"; then \
+		echo "Warning: these files are not added to git:"; \
+		echo "$$files" | sed -e 's/^/   /'; \
+		printf "Commit without them? [y/N] "; \
+		read -r answer || echo; \
+		case "$$answer" in \
+			[yYjJ]*) ;; \
+			*) echo "Aborting! Use 'git add <file>' or .gitignore"; exit 1;; \
+		esac; \
+	fi
+
+commit: untracked vcheck
 	git commit -m "$(LASTCOMMENT)" -a
 
 git: commit push

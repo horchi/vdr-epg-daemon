@@ -149,6 +149,10 @@ img { max-width: 100%; }
    border-bottom: 1px solid var(--border);
 }
 
+.epgd-state { flex: none; padding: 10px 2px; }   /* larger area for the tooltip */
+.epgd-state[hidden] { display: none; }
+.epgd-state .ov-dot { display: block; margin: 0; }
+
 .brand { display: flex; align-items: center; gap: 8px; color: var(--text); font-weight: 700; font-size: 17px; }
 .brand:hover { text-decoration: none; }
 .brand img { width: 28px; height: 28px; }

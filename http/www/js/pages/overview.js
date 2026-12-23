@@ -12,7 +12,7 @@ import { autoRefresh } from '../gridtools.js';
 import { showEvent, showRecording } from '../eventDetail.js';
 import { openTimerDialog } from '../timerDialog.js';
 import { playRecording } from '../player.js';
-import { vdrState, epgdState, startButton, remoteButton } from '../vdrstate.js';
+import { vdrState, epgdInfo, shortVersion, startButton, remoteButton } from '../vdrstate.js';
 import { renderDisks, updateDiskTimes, diskList, mbPerMinute, hoursText } from '../disks.js';
 import { prepare as prepareRecording } from './records.js';
 import { messagePlain } from './timers.js';
@@ -373,14 +373,10 @@ function vdrList(d) {
 }
 
 function vdrRow(v, canStart) {
-   const ver = (v.version || '').replace(/-GIT\w+/, '').replace(/ \(.*\)$/, '');
-   const es = v.isEpgd ? epgdState(v, v.jobs) : null;
-   const st = v.isEpgd ? { online: v.state !== 'detached', cls: es.blocking ? (es.long ? 'vs-busy-long' : 'vs-busy') : v.state !== 'detached' ? 'vs-on' : 'vs-off', action: null }
-      : vdrState(v, canStart);
-   const info = v.isEpgd
-      ? ['Status ' + es.text, v.lastmerge ? 'Merge ' + agoText(v.lastmerge) : '']
-      : [st.text + (!st.online && v.lastupdate ? ' · zuletzt ' + agoText(v.lastupdate) : ''),
-         v.tunercount ? v.tunercount + ' Tuner' : ''];
+   const st = v.isEpgd ? epgdInfo(v, v.jobs) : vdrState(v, canStart);
+   const info = v.isEpgd ? st.info
+      : [shortVersion(v), st.text + (!st.online && v.lastupdate ? ' · zuletzt ' + agoText(v.lastupdate) : ''),
+         v.tunercount ? v.tunercount + ' Tuner' : ''].filter(Boolean).join(' · ');
 
    return $('<li class="ov-row ov-vdr">').toggleClass('offline', !st.online).append(
       $('<span class="ov-dot">').addClass(st.cls).attr('title', st.text || ''),
@@ -389,8 +385,8 @@ function vdrRow(v, canStart) {
             v.isEpgd ? $('<span class="badge">').text('epgd') : null,
             v.uuid === state.currentVdr?.uuid ? $('<span class="badge">').text('ausgewählt') : null,
             !v.isEpgd && !v.shareinweb ? $('<span class="badge">').attr('title', 'Timer und Aufnahmen dieses VDR sind im Web nicht sichtbar').text('nicht freigegeben') : null),
-         $('<div class="dim small">').text([ver, ...info].filter(Boolean).join(' · ')),
-         es?.wait ? $('<div class="small state-wait">').text(es.wait) : null),
+         $('<div class="dim small">').text(info),
+         st.wait ? $('<div class="small state-wait">').text(st.wait) : null),
       v.isEpgd ? null : remoteButton(v, 'btn-sm btn-icon-only', true),
       v.isEpgd ? null : startButton(v, st));
 }

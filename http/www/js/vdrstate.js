@@ -4,7 +4,7 @@
 import { get, apiUrl } from './api.js';
 import { busy, toast, toastError, dialog } from './ui.js';
 import { icon } from './icons.js';
-import { nowUnix } from './utils.js';
+import { nowUnix, agoText } from './utils.js';
 
 //   canStart: a start script is configured (data/vdrs -> 'vdrstart')
 //   -> { online, text, cls, action: { label, title } | null }
@@ -56,6 +56,23 @@ export function epgdState(v, jobs = null) {
 
    return { busy: true, blocking: !b.free, long, text: v.state + ' – ' + b.label + since, wait };
 }
+
+// dot and text of the epgd as shown on the overview and in the top bar
+//   -> { online, cls, info, wait }
+
+export function epgdInfo(v, jobs = null) {
+   const es = epgdState(v, jobs);
+   const online = v.state !== 'detached';
+
+   return {
+      online,
+      cls: es.blocking ? (es.long ? 'vs-busy-long' : 'vs-busy') : online ? 'vs-on' : 'vs-off',
+      info: [shortVersion(v), 'Status ' + es.text, v.lastmerge ? 'Merge ' + agoText(v.lastmerge) : ''].filter(Boolean).join(' · '),
+      wait: es.wait
+   };
+}
+
+export const shortVersion = (v) => (v.version || '').replace(/-GIT\w+/, '').replace(/ \(.*\)$/, '');
 
 export function startButton(v, st, cls = 'btn-sm') {
    if (!st.action)
