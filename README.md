@@ -295,7 +295,7 @@ have been put to `./contrib`, hopefully serving your needs (or at least giving y
 | `HttpDevice` | all devices | epghttpd listens on this device |
 | `MaxImagesPerEvent` | | how many pictures per event should be downloaded |
 | `EpgImageSize` | | 0 = 174x130, 1 = 329x245, 2 = 525x400 |
-| `CachePath` | /var/cache/epgd | path to the cache of the XML files if `XmlStoreToFs` or `SeriesStoreToFs` is enabled |
+| `CachePath` | /var/cache/epgd | path to the cache of the XML files if `XmlStoreToFs` or `SeriesStoreToFs` is enabled, overwritten by the parameter `cachePath` of the web interface (*Einstellungen → System*) if set there |
 | `SeriesEnabled` | 1 | get series from eplists.constabel.net |
 | `SeriesPort` | 2006 | |
 | `SeriesStoreToFs` | 0 | |
@@ -310,6 +310,10 @@ have been put to `./contrib`, hopefully serving your needs (or at least giving y
 | `HttpProxy` | | name of the proxy |
 | `UserName` | | username of your proxy |
 | `Password` | | password of your proxy |
+
+The web files are installed to `HTTPDEST` (see `Make.config`, default `/var/epgd/www`), epghttpd looks for them there by
+default. Start it with `-w <www-dir>` to use another directory. The directory of the channel logos is set in the web
+interface (*Einstellungen → System*), by default it is `channellogos` below the web files.
 
 If you are using some kind of pattern driven logfile parsing software like logchecker you may want to use
 `./contrib/epgd.ignore`.
@@ -338,7 +342,7 @@ the epg2vdr plugin, there is no need to edit the `channels.conf` of each VDR.
 ## Streaming in the browser (recordings and live TV)
 
 The web interface (epghttpd) plays recordings and live TV in the browser, also on iPhone / iPad.
-ffmpeg on the epgd host converts the video to HLS (segments below `/var/tmp/epghttpd-hls`),
+ffmpeg on the epgd host converts the video to HLS (segments below `/var/tmp/epghttpd-hls`, see `hlsPath`),
 the browsers play it with hls.js or natively (Safari / iOS).
 
 - **Recordings:** button *Im Browser abspielen* in the event details of a recording.
@@ -385,6 +389,9 @@ two cores.
 - **`streamX264Preset`** (default `veryfast`)\
   `ultrafast`, `superfast`, `veryfast`, `faster`, `fast` or `medium` (libx264 only),
   a faster preset needs less CPU at a higher bitrate
+
+- **`hlsPath`** (default empty = `/var/tmp/epghttpd-hls`)\
+  directory for the segments of the running streams
 
 - **`streamMaxHeight`** (default 0 = keep)\
   scale the encoded video down to this height (1080, 720, 576, 540, 480 or 360),

@@ -7,15 +7,15 @@
 
 include ../Make.config
 
-# web interface (www, no build step) -> $(HTTPDEST)/
+# web interface (www, no build step) -> $(_HTTPDEST)/
 #   an optional ./custom.css is installed as css/custom.css (own css, loaded after epgd.css)
 
 all:
 
 install:
-	mkdir -p $(HTTPDEST)
-	cp -r ./www/. $(HTTPDEST)/
-	cp -u ../HISTORY.h ../TODO $(HTTPDEST)/
-	@if test -f ./custom.css; then cp ./custom.css $(HTTPDEST)/css/custom.css; fi
+	mkdir -p $(_HTTPDEST)
+	cp -r ./www/. $(_HTTPDEST)/
+	cp -u ../HISTORY.h ../TODO $(_HTTPDEST)/
+	@if test -f ./custom.css; then cp ./custom.css $(_HTTPDEST)/css/custom.css; fi
 
 install-new: install

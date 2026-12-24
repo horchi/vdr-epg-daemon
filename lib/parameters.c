@@ -31,7 +31,13 @@ cParameters::Parameter cParameters::parameters[] =
    { "epgd",     "logoUpperCase",                  ptBool,    "0",                        "^[01]$",               no,    yes },
    { "epgd",     "logoById",                       ptBool,    "0",                        "^[01]$",               no,    yes },
    { "epgd",     "logoSuffix",                     ptAscii,   "png",                      "^.{1,5}$",             no,    yes },
+   { "epgd",     "logoPath",                       ptAscii,   "",                         "^(/.{0,149})?$",       no,    yes },
    { "epgd",     "logoShowName",                   ptBool,    "1",                        "^[01]$",               no,    yes },
+
+   // no blanks and special characters, plugins use the cache path in shell commands
+
+   { "epgd",     "cachePath",                      ptAscii,   "",                         "^(/[A-Za-z0-9_.+-][A-Za-z0-9_./+-]{0,148})?$", no, yes },
+   { "epgd",     "hlsPath",                        ptAscii,   "",                         "^(/[A-Za-z0-9_.+-][A-Za-z0-9_./+-]{0,148})?$", no, yes },
 
    { "epgd",     "mailScript",                     ptAscii,   BINDEST"/epgd-sendmail",    "^.{0,150}$",           no,    yes },
    { "epgd",     "vdrStartScript",                 ptAscii,   "",                         "^.{0,150}$",           no,    yes },

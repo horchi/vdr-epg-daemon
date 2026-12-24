@@ -542,11 +542,21 @@ export const sections = [
          </div>
          <div id="h_p_logo" class="help-param">
             <h5>Kanallogos</h5>
-            <p>Die Logos liegen im Verzeichnis <code>channellogos</code> der Weboberfläche. Der Dateiname ist der
+            <p>Die Logos liegen im angegebenen <i>Verzeichnis</i> auf dem epgd-Host (absoluter Pfad), ohne Angabe im
+            Verzeichnis <code>channellogos</code> der Weboberfläche. Der Dateiname ist der
             Kanalname, bzw. mit <i>über die Kanal-ID</i> die Kanal-ID (z.B. <code>s19.2e-1-1019-10301.png</code>), in Klein-
             oder – eingeschaltet – Großbuchstaben, dazu die <i>Dateiendung</i> (Standard <code>png</code>; bei <code>svg</code>
             wird ersatzweise auch <code>png</code> gesucht). <i>Kanalname neben dem Logo</i> zeigt zusätzlich den Namen an.
             Unter <i>Kanäle</i> zeigt ein Klick auf ein Logo, wie es gesucht wird.</p>
+         </div>
+         <div id="h_p_cachePath" class="help-param">
+            <h5>Cache-Verzeichnis und Verzeichnis für Browser-Streams</h5>
+            <p>Absolute Pfade auf dem epgd-Host, fehlt das Verzeichnis wird es angelegt (das übergeordnete muss existieren).
+            Im <i>Cache-Verzeichnis</i> legen epgd und seine Plugins heruntergeladene Dateien ab. Leer gilt <code>CachePath</code>
+            der <code>epgd.conf</code> (Standard <code>/var/cache/epgd</code>). Vorhandene Dateien werden bei einer Änderung
+            nicht verschoben. Im <i>Verzeichnis für Browser-Streams</i> liegen die Segmente laufender Aufnahmen und des
+            Live-TV (Standard <code>/var/tmp/epghttpd-hls</code>), sie werden nach dem Abspielen gelöscht. Eine Änderung gilt
+            ab dem nächsten Stream.</p>
          </div>
          <div id="h_p_mailScript" class="help-param">
             <h5>Skript für den Mailversand</h5>

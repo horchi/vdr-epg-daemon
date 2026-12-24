@@ -594,6 +594,28 @@ int cEpgHttpd::doChannelSwitch(MHD_Connection* tcp, json_t* obj)
 }
 
 //***************************************************************************
+// Logo Dir
+//  - parameter 'logoPath' or, if empty, 'channellogos' below the web files
+//***************************************************************************
+
+std::string cEpgHttpd::getLogoDir()
+{
+   char logoPath[sizeMaxParameterValue+TB] {};
+
+   getParameter("epgd", "logoPath", logoPath);
+
+   if (isEmpty(logoPath))
+      return std::string(EpgdConfig.httpPath) + "/channellogos";
+
+   std::string dir = logoPath;
+
+   while (dir.length() > 1 && dir.back() == '/')
+      dir.pop_back();
+
+   return dir;
+}
+
+//***************************************************************************
 // Do Channel Logo
 //***************************************************************************
 
@@ -616,6 +638,8 @@ int cEpgHttpd::doChannelLogo(MHD_Connection* tcp, json_t* obj, MemoryStruct* dat
    getParameter("epgd", "logoById", logoById);
    getParameter("epgd", "logoSuffix", logoSuffix);
 
+   std::string logoDir = getLogoDir();
+
    mapDb->clear();
    mapDb->setValue("ChannelId", id);
 
@@ -632,14 +656,14 @@ int cEpgHttpd::doChannelLogo(MHD_Connection* tcp, json_t* obj, MemoryStruct* dat
          toCase(logoUpper ? cUpper : cLower, cnlName);
          toCase(logoUpper ? cUpper : cLower, cnlId);
 
-         asprintf(&path, "%s/channellogos/%s.%s", EpgdConfig.httpPath, logoById ? cnlId : cnlName, logoSuffix);
+         asprintf(&path, "%s/%s.%s", logoDir.c_str(), logoById ? cnlId : cnlName, logoSuffix);
 
          // need fallback to png ?
 
          if (!fileExists(path) && strcmp(logoSuffix, "svg") == 0)
          {
             free(path);
-            asprintf(&path, "%s/channellogos/%s.%s", EpgdConfig.httpPath, logoById ? cnlId : cnlName, "png");
+            asprintf(&path, "%s/%s.%s", logoDir.c_str(), logoById ? cnlId : cnlName, "png");
 
             if (fileExists(path))
                tell(eloDebug, "SVG LOGO not found fallback to PNG '%s'", path);
@@ -729,7 +753,7 @@ int cEpgHttpd::doChannelLogoInfo(MHD_Connection* tcp, json_t* obj)
 
    selectMapById->freeResult();
 
-   std::string dir = std::string(EpgdConfig.httpPath) + "/channellogos";
+   std::string dir = getLogoDir();
    char real[PATH_MAX+TB] {};
 
    json_object_set_new(obj, "channelid", json_string(id));

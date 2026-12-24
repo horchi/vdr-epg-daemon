@@ -154,6 +154,7 @@ class cEpgHttpd : public cFrame, public cWebTools, public cSystemNotification
       MHD_Result serveRemote(MHD_Connection* tcp, const char* url);
       static void stopRemoteTunnels();
       static void hlsHousekeeping(int all = 0);
+      void loadHlsPath();
       static json_t* streamParameterOptions(const char* name);
       void initLiveStreamUrl();
       int doHitKey(MHD_Connection* tcp, json_t* obj);
@@ -200,6 +201,7 @@ class cEpgHttpd : public cFrame, public cWebTools, public cSystemNotification
       int doImage(MHD_Connection* connection, json_t* obj, MemoryStruct* data);
       int doEpgImage(MemoryStruct* data, int useId, int lfn = 0);
       int doRecImage(MemoryStruct* data, const char* imgKey, int lfn = 0);
+      std::string getLogoDir();
       int doChannelLogo(MHD_Connection* connection, json_t* obj, MemoryStruct* data);
       int doChannelLogoInfo(MHD_Connection* connection, json_t* obj);
       int doMovieMedia(MHD_Connection* connection, json_t* obj, MemoryStruct* data);

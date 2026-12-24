@@ -182,8 +182,6 @@ int cEpgd::init()
 
    // cDbStatement::explain = EpgdConfig.eloquence & eloDebugDb;
 
-   chkDir(EpgdConfig.cachePath);
-
    initPlugins();
 
    // open tables ..
@@ -514,6 +512,8 @@ int cEpgd::initDb()
 
    if ((status = cParameters::initDb(connection)) != success)
        return status;
+
+   loadCachePath();       // needed by the initDb() of the plugins
 
    // ------------------------------------
    // check if epglv/epglvr are installed
@@ -1647,12 +1647,13 @@ void cEpgd::loop()
          if (!dbConnected())
             continue;
 
-         // eloquence changed by the webif
+         // eloquence or cache path changed by the webif
 
          if (eloquenceTrigger)
          {
             eloquenceTrigger = false;
             loadEloquence();
+            loadCachePath();
          }
 
          // all 15 minutes perform timer conflict check
@@ -1879,6 +1880,29 @@ void cEpgd::loadEloquence()
    }
 
    tell(eloAlways, "Info: Eloquence set to '%s' => 0x%04x", elo, EpgdConfig.eloquence);
+}
+
+//***************************************************************************
+// Load Cache Path
+//  - parameter 'cachePath' or, if empty, the path of the epgd.conf
+//***************************************************************************
+
+void cEpgd::loadCachePath()
+{
+   static const std::string confPath {EpgdConfig.cachePath};    // as set by the epgd.conf
+
+   char value[sizeMaxParameterValue+TB] {};
+   getParameter("epgd", "cachePath", value);
+
+   std::string path = isEmpty(value) ? confPath : value;
+
+   if (path != EpgdConfig.cachePath)
+   {
+      sstrcpy(EpgdConfig.cachePath, path.c_str(), sizeof(EpgdConfig.cachePath));
+      tell(eloInfo, "Info: Cache path set to '%s'", EpgdConfig.cachePath);
+   }
+
+   chkDir(EpgdConfig.cachePath);
 }
 
 //***************************************************************************

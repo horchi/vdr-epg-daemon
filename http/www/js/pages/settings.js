@@ -889,8 +889,9 @@ const ptNum = 0, ptTime = 1, ptBool = 2, ptAscii = 3, ptBitMask = 4;
 // parameters sharing one help text
 
 const helpAlias = {
+   hlsPath: 'cachePath',
    recCompleteMinPctVps: 'recCompleteMinPct',
-   logoSuffix: 'logo', logoById: 'logo', logoUpperCase: 'logo', logoShowName: 'logo'
+   logoPath: 'logo', logoSuffix: 'logo', logoById: 'logo', logoUpperCase: 'logo', logoShowName: 'logo'
 };
 
 // what a valid value of the parameter looks like

@@ -1136,6 +1136,10 @@ int cEpgHttpd::storeParameters(json_t* jInData, json_t* response)
                tell(eloAlways, "Info: Eloquence set to '%s' => 0x%04x", value, EpgdConfig.eloquence);
                triggerEpgd(SIGURG);
             }
+            else if (strcmp(owner, "epgd") == 0 && strcmp(name, "cachePath") == 0)
+               triggerEpgd(SIGURG);
+            else if (strcmp(owner, "epgd") == 0 && strcmp(name, "hlsPath") == 0)
+               loadHlsPath();
          }
          else
          {

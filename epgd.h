@@ -139,6 +139,7 @@ class cEpgd : public cFrame, public cSystemNotification
       static bool doShutDown()      { return shutdown; }
       static void triggerF(int aSignal);
       void loadEloquence();
+      void loadCachePath();
 
       int wakeupVdr(const char* uuid);
       int wakeupVdrsForTimers();

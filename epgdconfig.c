@@ -20,7 +20,7 @@ cEpgdConfig::cEpgdConfig()
 {
    strcpy(seriesUrl, "www.eplists.de");
    strcpy(cachePath, "/var/cache/epgd");
-   strcpy(httpPath, "/var/epgd/www");
+   strcpy(httpPath, HTTPDIR);
    strcpy(pluginPath, PLGDIR);
    strcpy(epgView, "eventsview.sql");
    strcpy(epgViewWeb, "eventsviewplain.sql");

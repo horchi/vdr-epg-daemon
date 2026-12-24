@@ -282,10 +282,13 @@ export default {
                     recCompleteMinPct: "Aufnahme gilt als vollständig ab (%)",
                     recCompleteMinPctVps: "Aufnahme mit VPS gilt als vollständig ab (%)",
                     recCheckLateManualTimer: "Länge auch bei verspätet gestarteten manuellen Timern ab Timerbeginn prüfen",
+                    logoPath: "Verzeichnis der Kanallogos (leer = channellogos der Weboberfläche)",
                     logoSuffix: "Dateiendung der Kanallogos",
                     logoById: "Kanallogos über die Kanal-ID statt den Namen suchen",
                     logoUpperCase: "Dateinamen der Kanallogos in Großbuchstaben",
                     logoShowName: "Kanalname neben dem Logo anzeigen",
+                    cachePath: "Cache-Verzeichnis des epgd (leer = CachePath der epgd.conf)",
+                    hlsPath: "Verzeichnis für Browser-Streams (leer = /var/tmp/epghttpd-hls)",
                     mailScript: "Skript für den Mailversand",
                     vdrStartScript: "Skript zum Starten eines VDR bei laufendem Host (leer = aus)",
                     liveStreamUrl: "Live-TV im Browser: Stream-URL von streamdev-server (z.B. http://vdr:3000/TS/, leer = aus)",
@@ -299,11 +302,14 @@ export default {
                 // shown below a field with an invalid value (else the expression of the backend)
                 paramFormats: {
                     liveStreamUrl: "muss mit http:// oder https:// beginnen, z.B. http://vdr:3000/TS/ (leer = aus)",
+                    logoPath: "absoluter Pfad auf dem epgd-Host, höchstens 150 Zeichen (leer = Standard)",
                     logoSuffix: "1 bis 5 Zeichen, z.B. png",
                     timerJobFailedHistory: "eine Zahl von 0 bis 999",
                     messageHistory: "eine Zahl von 0 bis 9999",
                     recCompleteMinPct: "eine Zahl von 0 bis 100",
                     recCompleteMinPctVps: "eine Zahl von 0 bis 100",
+                    cachePath: "absoluter Pfad auf dem epgd-Host, höchstens 150 Zeichen, nur Buchstaben, Ziffern und . _ + - / (leer = Standard)",
+                    hlsPath: "absoluter Pfad auf dem epgd-Host, höchstens 150 Zeichen, nur Buchstaben, Ziffern und . _ + - / (leer = Standard)",
                     mailScript: "höchstens 150 Zeichen",
                     vdrStartScript: "höchstens 150 Zeichen, z.B. /usr/local/bin/epgd-startvdr"
                 },

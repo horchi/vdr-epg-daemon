@@ -4,8 +4,8 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.36"
-#define VERSION_DATE "23.12.2026"
+#define _VERSION     "1.4.37"
+#define VERSION_DATE "24.12.2026"
 #define DB_API       9
 
 #ifdef GIT_REV
@@ -16,6 +16,10 @@
 
 /*
  * ------------------------------------
+
+2026-12-24: version 1.4.37 (horchi)
+   - Added: webif, settings for the paths of channel logos, cache and browser streams
+   - Added: epghttpd, option -w for the path of the web files
 
 2026-12-23: version 1.4.36 (horchi)
    - Change: webif, state of the epgd moved to a new status bar, with version

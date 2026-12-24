@@ -529,13 +529,14 @@ int cEpgHttpd::doRecStreamInfo(MHD_Connection* tcp, json_t* obj)
 // HLS Sessions
 //***************************************************************************
 
-#define HLS_BASE "/var/tmp/epghttpd-hls"
+static const char* hlsPathDefault {"/var/tmp/epghttpd-hls"};
 
 static const int hlsSegDuration {4};         // seconds per segment
 static const int hlsAhead {30};              // max segments ahead of the last requested one (2 minutes)
 static const int hlsKeepBehind {450};        // keep segments up to 30 minutes behind
 static const int hlsIdleTimeout {60};        // seconds without request -> remove session
 static const size_t hlsMaxSessions {4};
+static const size_t hlsIdBytes {12};         // random bytes of the session id (hex in the directory name)
 static const int hlsLiveSegDuration {2};     // live: seconds per segment
 static const int hlsLiveWindow {900};        // live: segments in the playlist (30 minutes timeshift)
 static const int hlsLiveIdleTimeout {30};    // live: seconds without request -> remove session (frees the tuner)
@@ -557,10 +558,11 @@ struct HlsSession
 
 static std::map<std::string,HlsSession> hlsSessions;
 static std::mutex hlsMutex;
+static std::string hlsBase {hlsPathDefault};  // directory of the sessions (parameter 'hlsPath')
 
 static std::string hlsNewId()
 {
-   unsigned char rnd[12] {};
+   unsigned char rnd[hlsIdBytes] {};
    char id[2*sizeof(rnd)+TB] {};
    int fd = open("/dev/urandom", O_RDONLY);
 
@@ -651,6 +653,52 @@ static void hlsReadPlaylist(HlsSession& s)
 }
 
 //***************************************************************************
+// Load HLS Path
+//   parameter 'hlsPath' or, if empty, the default,
+//   running sessions keep their directory
+//***************************************************************************
+
+void cEpgHttpd::loadHlsPath()
+{
+   static std::string cleaned;
+   char value[sizeMaxParameterValue+TB] {};
+
+   getParameter("epgd", "hlsPath", value);
+
+   std::string path = isEmpty(value) ? hlsPathDefault : value;
+
+   while (path.length() > 1 && path.back() == '/')
+      path.pop_back();
+
+   std::lock_guard<std::mutex> lock(hlsMutex);
+
+   if (path != hlsBase)
+      tell(eloInfo, "Info: HLS path set to '%s'", path.c_str());
+
+   hlsBase = path;
+
+   if (cleaned == path)
+      return;
+
+   cleaned = path;
+
+   // remove left overs of a former run, only directories named like a session
+   //   (the path is set by the user and may contain other data)
+
+   if (DIR* d = opendir(path.c_str()))
+   {
+      while (dirent* e = readdir(d))
+      {
+         if (strlen(e->d_name) == 2*hlsIdBytes && strspn(e->d_name, "0123456789abcdef") == 2*hlsIdBytes
+             && !hlsSessions.count(e->d_name))
+            hlsRemoveDir(path + "/" + e->d_name);
+      }
+
+      closedir(d);
+   }
+}
+
+//***************************************************************************
 // HLS Housekeeping (called by the main loop every second)
 //***************************************************************************
 
@@ -658,25 +706,6 @@ void cEpgHttpd::hlsHousekeeping(int all)
 {
    std::lock_guard<std::mutex> lock(hlsMutex);
    time_t now = time(0);
-   static bool initialized {false};
-
-   // remove left overs of a former run
-
-   if (!initialized)
-   {
-      initialized = true;
-
-      if (DIR* d = opendir(HLS_BASE))
-      {
-         while (dirent* e = readdir(d))
-         {
-            if (e->d_name[0] != '.')
-               hlsRemoveDir(std::string(HLS_BASE) + "/" + e->d_name);
-         }
-
-         closedir(d);
-      }
-   }
 
    for (auto it = hlsSessions.begin(); it != hlsSessions.end(); )
    {
@@ -754,10 +783,10 @@ static int hlsSpawn(HlsSession& s, const std::vector<const char*>& argv, std::st
    }
 
    s.id = hlsNewId();
-   s.dir = std::string(HLS_BASE) + "/" + s.id;
+   s.dir = hlsBase + "/" + s.id;
    s.lastAccess = time(0);
 
-   mkdir(HLS_BASE, 0700);
+   mkdir(hlsBase.c_str(), 0700);
 
    if (mkdir(s.dir.c_str(), 0700) != 0)
    {
@@ -1104,9 +1133,9 @@ int cEpgHttpd::doLiveHlsStart(MHD_Connection* tcp, json_t* obj)
       out += (out.empty() ? "" : " ") + a;
 
    std::string maxHeight = std::to_string(enc.maxHeight);
-   std::string cache = std::string(HLS_BASE) + "/.probe";
+   std::string cache = hlsBase + "/.probe";
 
-   mkdir(HLS_BASE, 0700);
+   mkdir(hlsBase.c_str(), 0700);
    mkdir(cache.c_str(), 0700);
    cache += "/" + channelId;
 

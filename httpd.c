@@ -459,6 +459,8 @@ int cEpgHttpd::initDb()
 
    tell(eloAlways, "Info: Eloquence set to '%s' => 0x%04x", elo, EpgdConfig.eloquence);
 
+   loadHlsPath();
+
    // ----------
    // select *
    //    from vdrs
@@ -2166,7 +2168,7 @@ int cEpgHttpd::triggerEpgd(int signal)
       }
 
       tell(eloInfo, "Triggered %s at %s", signal == SIGHUP ? "EPG update"
-           : signal == SIGURG ? "eloquence reload" : "searchtimer update", EPGDNAME);
+           : signal == SIGURG ? "settings reload" : "searchtimer update", EPGDNAME);
    }
 
    return success;
@@ -2607,13 +2609,14 @@ int cEpgHttpd::atConfigItem(const char* Name, const char* Value)
 
 void showUsage()
 {
-   printf("Usage: epghttpd [-n][-c <config-dir>][-l <log-level>][-t]\n");
+   printf("Usage: epghttpd [-n][-c <config-dir>][-l <log-level>][-t][-w <www-dir>]\n");
    printf("    -v              show version and exit\n");
    printf("    -n              don't daemonize\n");
    printf("    -t              log to stdout\n");
    printf("    -c <config-dir> use config in <config-dir>\n");
    printf("    -l <eloquence>  set eloquence\n");
    printf("    -i <pidfile>\n");
+   printf("    -w <www-dir>    use web files in <www-dir> (default %s)\n", HTTPDIR);
 }
 
 //***************************************************************************
@@ -2649,6 +2652,7 @@ int main(int argc, char** argv)
          case 'n': nofork = true;                             break;
          case 'l': if (argv[i+1]) _eloquence = (Eloquence)atoi(argv[i+1]); break;
          case 'c': if (argv[i+1]) confDir = argv[++i];        break;
+         case 'w': if (argv[i+1]) sstrcpy(EpgdConfig.httpPath, argv[++i], sizeof(EpgdConfig.httpPath)); break;
          case 'i':
          {
             if (argv[i+1])

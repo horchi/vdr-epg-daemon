@@ -201,6 +201,7 @@ img { max-width: 100%; }
    color: var(--text-dim); font-size: 12px; line-height: 1;
    white-space: nowrap; font-variant-numeric: tabular-nums;
 }
+@media (pointer: coarse) { .statusbar { padding-left: 28px; padding-right: 28px; } }   /* clear of the rounded display corners */
 .statusbar .ov-dot { margin: 0; }
 .sb-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
 .sb-version { flex: none; opacity: .8; }
