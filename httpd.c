@@ -401,7 +401,7 @@ int cEpgHttpd::initDb()
    if (timersDoneDb->open(yes) != success) return fail;
 
    searchtimerDb = new cDbTable(connection, "searchtimers");
-   if (searchtimerDb->open() != success) return fail;
+   if (searchtimerDb->open(yes) != success) return fail;
 
    movieDb = new cDbTable(connection, "movie");
    if (movieDb->open() != success) return fail;

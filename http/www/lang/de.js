@@ -278,6 +278,7 @@ export default {
                 params: {
                     manualTimer2Done: "Manuelle Timer in die Auftragshistorie übernehmen",
                     timerJobFailedHistory: "Fehlgeschlagene Timeraufträge aufbewahren (Tage)",
+                    timerWakeupHours: "VDR zur Übernahme von Timern wecken (Std. vorher, 0 = aus)",
                     messageHistory: "Meldungen aufbewahren (Tage, 0 = unbegrenzt)",
                     recCompleteMinPct: "Aufnahme gilt als vollständig ab (%)",
                     recCompleteMinPctVps: "Aufnahme mit VPS gilt als vollständig ab (%)",
@@ -305,6 +306,7 @@ export default {
                     logoPath: "absoluter Pfad auf dem epgd-Host, höchstens 150 Zeichen (leer = Standard)",
                     logoSuffix: "1 bis 5 Zeichen, z.B. png",
                     timerJobFailedHistory: "eine Zahl von 0 bis 999",
+                    timerWakeupHours: "eine Zahl von 0 bis 999",
                     messageHistory: "eine Zahl von 0 bis 9999",
                     recCompleteMinPct: "eine Zahl von 0 bis 100",
                     recCompleteMinPctVps: "eine Zahl von 0 bis 100",

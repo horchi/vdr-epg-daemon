@@ -275,7 +275,9 @@ export const sections = [
             <h5>Wecken (Std. vorher)</h5>
             <p>Nur bei einem festen VDR (nicht <i>Auto</i>) und Aufnahme: solange der VDR den Timer noch nicht übernommen hat,
             weckt epgd ihn per Wake-on-LAN, sobald der Timer in weniger als dieser Anzahl Stunden beginnt.
-            Leer bedeutet 48, <i>0</i> schaltet das Wecken für diesen Timer ab.</p>
+            Leer bedeutet, dass der Wert aus <i>Einstellungen › System</i> gilt (im Feld grau angezeigt),
+            <i>0</i> schaltet das Wecken ab.</p>
+            <p>Bei einem Suchtimer gilt der Wert für die Timer, die er ab dann neu anlegt.</p>
             <p>Der VDR wird nur zur Übernahme geweckt; zur Aufnahme selbst muss er sich über seinen eigenen Wakeup-Mechanismus wecken.</p>
          </div>
          <div id="h_sTNameMode">
@@ -480,6 +482,20 @@ export const sections = [
             <h5>VDR für neue Timer</h5>
             <p>Der VDR, der neue Timer aufnimmt. Bei <i>Auto</i> beauftragt epgd einen gerade freien VDR.</p>
          </div>
+         <div id="h_p_timerDefaultPriority" class="help-param">
+            <h5>Priorität für neue Timer und Suchtimer</h5>
+            <p>Die Vorgabe (0-99) beim Anlegen, sie kann im Dialog geändert werden. Bestehende Timer und Suchtimer bleiben
+            unverändert. Leer bedeutet, dass die Standard-Priorität des aufnehmenden VDR gilt.
+            Wird sie bei einem bereits übernommenen Timer geleert, behält er seinen Wert.</p>
+         </div>
+         <div id="h_p_timerDefaultLifetime" class="help-param">
+            <h5>Lebensdauer für neue Timer und Suchtimer</h5>
+            <p>Die Vorgabe in Tagen (0-99) beim Anlegen, sie kann im Dialog geändert werden. Solange die Lebensdauer nicht
+            abgelaufen ist, löscht der VDR die Aufnahme bei Platzmangel nicht; <i>99</i> bedeutet nie löschen, <i>0</i>, dass sie
+            bei Platzmangel sofort gelöscht werden darf.
+            Leer bedeutet, dass die Standard-Lebensdauer des aufnehmenden VDR gilt.
+            Wird sie bei einem bereits übernommenen Timer geleert, behält er seinen Wert.</p>
+         </div>
          <div id="h_p_mailReceiver" class="help-param">
             <h5>E-Mail und Benachrichtigungen</h5>
             <p>An diese Adresse schickt epgd Mails zu den Meldungen der gewählten Arten (Information, Warnung, Fehler,
@@ -522,6 +538,13 @@ export const sections = [
          <div id="h_p_timerJobFailedHistory" class="help-param">
             <h5>Fehlgeschlagene Timeraufträge aufbewahren</h5>
             <p>Nach wie vielen Tagen epgd fehlgeschlagene Timeraufträge (z.B. ein VDR war nicht erreichbar) löscht.</p>
+         </div>
+         <div id="h_p_timerWakeupHours" class="help-param">
+            <h5>VDR zur Übernahme von Timern wecken</h5>
+            <p>Hat ein VDR einen Timer noch nicht übernommen, weckt ihn epgd per Wake-on-LAN so viele Stunden vor Timerbeginn,
+            wie hier angegeben. Mit <i>0</i> ist das Wecken abgeschaltet.</p>
+            <p>Der Wert gilt für alle Benutzer und für alle Timer und Suchtimer, die keinen eigenen Wert haben
+            (siehe <a href="#help?t=sTWakeup">Wecken</a>).</p>
          </div>
          <div id="h_p_messageHistory" class="help-param">
             <h5>Meldungen aufbewahren</h5>

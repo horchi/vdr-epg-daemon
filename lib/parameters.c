@@ -23,6 +23,7 @@ cParameters::Parameter cParameters::parameters[] =
 
    { "epgd",     "manualTimer2Done",               ptBool,    "1",                        "^[01]$",               no,    yes },
    { "epgd",     "timerJobFailedHistory",          ptNum,     "10",                       "^[0-9]{1,3}$",         no,    yes },
+   { "epgd",     "timerWakeupHours",               ptNum,     "48",                       "^[0-9]{1,3}$",         no,    yes },
    { "epgd",     "messageHistory",                 ptNum,     "30",                       "^[0-9]{1,4}$",         no,    yes },
    { "epgd",     "recCompleteMinPct",              ptNum,     "98",                       "^([0-9]|[1-9][0-9]|100)$", no, yes },
    { "epgd",     "recCompleteMinPctVps",           ptNum,     "90",                       "^([0-9]|[1-9][0-9]|100)$", no, yes },
@@ -79,6 +80,8 @@ cParameters::Parameter cParameters::parameters[] =
    { "@",        "startPage",                      ptAscii,   "menu_magazine",            "^.{0,150}$",           no,    yes },
    { "@",        "logoPage",                       ptAscii,   "menu_now",                 "^.{0,150}$",           no,    yes },
    { "@",        "timerDefaultVDRuuid",            ptAscii,   "",                         "^.{0,150}$",           no,    yes },
+   { "@",        "timerDefaultPriority",           ptAscii,   "",                         "^[0-9]{0,2}$",         no,    yes },   // ptAscii -> empty is 'not set', not 0
+   { "@",        "timerDefaultLifetime",           ptAscii,   "",                         "^[0-9]{0,2}$",         no,    yes },
    { "@",        "quickTimes",                     ptAscii,   "Jetzt=@Now~Nächste=@Next~PrimeTime=20:20~EarlyNight=!22:20~MidNight=!00:00~LateNight=!02:00~Tipp=@TagesTipps~Action=@Action",
                                                                                     "^(~?[^=]+=!?(([0-1]?[0-9]|2[0-4]):[0-5]?[0-9]|@Now|@Next|@[A-Za-z0-9]*))*$",
                                                                                                                   no,    yes },
