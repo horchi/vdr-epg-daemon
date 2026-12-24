@@ -5,12 +5,13 @@
  *
  */
 
-#include <fstream>
 #include <string.h>
+#include <jansson.h>
 
 #include "lib/common.h"
 
 #include "epgd.h"
+#include "channelmapfile.h"
 
 //***************************************************************************
 // Load Channelmap
@@ -18,35 +19,19 @@
 
 int cEpgd::loadChannelmap()
 {
-   ifstream cmfile;
-   std::string s;
-   int line = 0;
-   int count = 0;
-   int status = success;
-   char* path;
+   cChannelMapFile file(confDir);
+   int count {0};
 
-   enum ConfIndex
+   int status = file.load();
+   channelmapStamp = file.getStamp();
+
+   if (status != success)
    {
-      ciSource,
-      ciExtid,
-      ciMerge,
-      ciVps,
-
-      ciCount
-   };
-
-   asprintf(&path, "%s/channelmap.conf", confDir);
-   cmfile.open(path);
-
-   if (cmfile.fail())
-   {
-      tell("Error reading '%s' %s!", path, strerror(errno));
-      free(path);
-
+      tell("Error: %s, channelmap not updated!", file.getError().c_str());
       return fail;
    }
 
-   tell(eloInfo, "Loading '%s'", path);
+   tell(eloInfo, "Loading '%s'", file.getPath().c_str());
 
    connection->startTransaction();
 
@@ -56,93 +41,94 @@ int cEpgd::loadChannelmap()
    updateFlag.prepare();
    updateFlag.execute();
 
-   while (!cmfile.eof())
+   for (const auto& line : file.getLines())
    {
-      char* left = 0;
-      char* right = 0;
-      char* extid = 0;
-      char* source = 0;
-      char* pc;
-      int index;
-      int vps = no;
-      int merge = 1;
-
-      getline(cmfile, s);
-      line++;
-
-      removeChars(s, " \f\n\r\t\v");
-
-      // remove comments
-
-      size_t p = s.find_first_of("//");
-
-      if (p != std::string::npos)
-         s.erase(p);
-
-      if (s.empty())
-         continue;
-
-      // split line at '='
-
-      p = s.find_first_of("=");
-
-      if ((p == std::string::npos) || !s.substr(p+1).length())
+      for (const auto& channel : line.channels)
       {
-         tell("Error parsing '%s' at line %d!", path, line);
-         status = fail;
-         break;
-      }
-
-      left = strdup(s.substr(0, p).c_str());
-      right = strdup(s.substr(p+1).c_str());
-
-      for (index = 0, pc = strtok(left, ":"); pc; pc = strtok(0, ":"), index++)
-      {
-         switch (index)
-         {
-            case ciSource: source = strdup(pc);              break;
-            case ciExtid:  extid = strdup(pc);               break;
-            case ciMerge:  merge = atoi(pc);                 break;
-            case ciVps:    vps = strchr("1yY", *pc) != 0;    break;
-         }
-      }
-
-      free(left);
-
-      if (!right || !source || !extid)
-      {
-         tell("Error: Syntax error in '%s' at line %d!", path, line);
-
-         free(right);
-         free(source);
-         free(extid);
-         status = fail;
-         break;
-      }
-
-      // read channels separated by commas
-
-      for (index = 0, pc = strtok(right, ","); pc; pc = strtok(0, ","), index++)
-      {
-         updateMapRow(extid, source, pc, merge, vps);
+         updateMapRow(line.source.extid.c_str(), line.source.source.c_str(), channel.c_str(),
+                      line.source.merge, line.source.vps);
          count++;
       }
-
-      free(right);
-      free(source);
-      free(extid);
    }
 
-   if (status == success)
-      updateMapOrder();
+   updateMapOrder();
+   updateMapNames();
 
    connection->commit();
-   cmfile.close();
-   free(path);
 
    tell(eloInfo, "%d channel mappings read.", count);
 
-   return status;
+   return success;
+}
+
+//***************************************************************************
+// Reload Channelmap
+//  - called on demand by the web interface, only if the file was changed
+//***************************************************************************
+
+int cEpgd::reloadChannelmap()
+{
+   int changes {0};
+   cChannelMapFile file(confDir);
+
+   file.load();
+
+   if (file.getStamp() == channelmapStamp)
+      return done;
+
+   if (loadChannelmap() != success)
+      return fail;
+
+   mapDb->countWhere("updflg in ('D','I','U')", changes);
+   applyChannelmapChanges();
+
+   if (changes)
+      scheduleAutoUpdate(10);          // load and merge the events of the changed channels
+
+   return success;
+}
+
+//***************************************************************************
+// Update Channel Lists
+//  - store the channels offered by the providers, once a day, for the selection
+//    of the external id in the web interface:
+//      <cachePath>/channels-<source>.json,  { "<extid>": "<name>", ... }
+//***************************************************************************
+
+void cEpgd::updateChannelLists()
+{
+   for (auto loader : plugins)
+   {
+      const char* source = loader->getPlugin()->getSource();
+      std::string path = std::string(EpgdConfig.cachePath) + "/channels-" + source + ".json";
+      PluginLoader::Channels channels;
+
+      if (doShutDown())
+         return;
+
+      if (!loader->hasChannels() || (fileExists(path.c_str()) && fileModTime(path.c_str()) > time(0) - tmeSecondsPerDay))
+         continue;
+
+      if (loader->getChannels(channels) != success || channels.empty())
+      {
+         tell(eloWarning, "Warning: Can't get the channel list of '%s'", source);
+         continue;
+      }
+
+      json_t* list = json_object();
+
+      for (const auto& [id, name] : channels)
+         json_object_set_new(list, id.c_str(), json_string(name.c_str()));
+
+      std::string tmp = path + ".tmp";
+
+      if (json_dump_file(list, tmp.c_str(), JSON_INDENT(1)) != 0 || rename(tmp.c_str(), path.c_str()) != 0)
+         tell("Error: Storing '%s' failed, %s", path.c_str(), strerror(errno));
+      else
+         tell(eloInfo, "Stored %zu channels of '%s' to '%s'", channels.size(), source, path.c_str());
+
+      json_decref(list);
+   }
 }
 
 //***************************************************************************
@@ -178,10 +164,66 @@ int cEpgd::updateMapOrder()
 }
 
 //***************************************************************************
+// Update Map Names
+//  - name and group of new channels by the central channel list, later on they
+//    are maintained by the epg2vdr master
+//***************************************************************************
+
+int cEpgd::updateMapNames()
+{
+   int count {0};
+   cDbTable list(connection, "channellist");
+
+   if (mapDb->countWhere("ifnull(channelname, '') = ''", count) != success || !count)
+      return done;
+
+   if (list.open() != success)
+      return fail;
+
+   cDbStatement select(&list);
+
+   select.build("select ");
+   select.bindAllOut();
+   select.build(" from %s order by %s", list.TableName(), list.getField("POS")->getDbName());
+
+   if (select.prepare() != success)
+      return fail;
+
+   std::string group;
+
+   list.clear();
+
+   for (int f = select.find(); f; f = select.fetch())
+   {
+      std::string name = notNull(list.getStrValue("NAME"), "");
+
+      if (list.hasCharValue("TYPE", 'G'))
+      {
+         size_t start = name.find_first_not_of("->=*~ ");      // decoration prefix like '->', see epg2vdr
+         group = start == std::string::npos ? "" : name.substr(start);
+      }
+      else if (!name.empty())
+      {
+         std::string id = connection->escapeSqlString(list.getStrValue("CHANNELID"));
+
+         if (connection->query("update channelmap set channelname = '%s', channelgroup = '%s' "
+                               "where channelid = '%s' and ifnull(channelname, '') = ''",
+                               connection->escapeSqlString(name.c_str()).c_str(),
+                               connection->escapeSqlString(group.c_str()).c_str(), id.c_str()) != success)
+            connection->errorSql(connection, "updateMapNames()");
+      }
+   }
+
+   select.freeResult();
+
+   return success;
+}
+
+//***************************************************************************
 // Update Map Row
 //***************************************************************************
 
-int cEpgd::updateMapRow(char* extid, const char* source, const char* chan, int merge, int vps)
+int cEpgd::updateMapRow(const char* extid, const char* source, const char* chan, int merge, int vps)
 {
    int insert {no};
    int changed {0};
@@ -197,8 +239,7 @@ int cEpgd::updateMapRow(char* extid, const char* source, const char* chan, int m
    if (!isZero(extid) && strcmp(source, "vdr") == 0)
    {
       tell(eloInfo, "Force extid of for channel '%s' to 0, due to source 'vdr'", chan);
-      free(extid);
-      extid = strdup("0");
+      extid = "0";
       merge = 0;
    }
    else if (strcmp(source, "vdr") == 0)
@@ -289,6 +330,23 @@ int cEpgd::updateMapRow(char* extid, const char* source, const char* chan, int m
 }
 
 //***************************************************************************
+// Is Known Channel
+//  - channel has other sources in the channelmap or is part of the central channel list
+//***************************************************************************
+
+bool cEpgd::isKnownChannel(const std::string& channelId)
+{
+   int count {0};
+   cDbTable list(connection, "channellist");
+   std::string where = "channelid = '" + connection->escapeSqlString(channelId.c_str()) + "'";
+
+   if (mapDb->countWhere((where + " and updflg <> 'D'").c_str(), count) == success && count)
+      return true;
+
+   return list.countWhere(where.c_str(), count) == success && count;
+}
+
+//***************************************************************************
 // Apply Channelmap Changes to Events
 //***************************************************************************
 
@@ -304,6 +362,11 @@ int cEpgd::applyChannelmapChanges()
    for (int f = selectMapByUpdFlg->find(); f; f = selectMapByUpdFlg->fetch())
    {
       std::string oldChannelId = mapDb->getStrValue("CHANNELID");
+
+      // channel still in use, only its source was changed -> nothing to rename
+
+      if (isKnownChannel(oldChannelId))
+         continue;
 
       mapDb->setValue("UPDFLG", "I");
 
@@ -397,6 +460,10 @@ int cEpgd::applyChannelmapChanges()
    // now delete wasted map entries
 
    mapDb->deleteWhere("updflg = 'D'");
+
+   // done, don't apply them again
+
+   connection->query("%s", "update channelmap set updflg = 'S' where updflg in ('I','U')");
 
    connection->commit();
 

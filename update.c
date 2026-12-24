@@ -922,8 +922,8 @@ int cEpgd::initDb()
    // --------------------
    // update Channel Map
 
-   loadChannelmap();
-   applyChannelmapChanges();
+   if (loadChannelmap() == success)
+      applyChannelmapChanges();
 
    initPluginDb();
 
@@ -1596,6 +1596,7 @@ void cEpgd::loop()
    time_t lastRecCheckAt {0};
    time_t lastTccCheckAt {0};
    time_t lastWakeupCheckAt {0};
+   time_t lastChannelListCheckAt {0};
 
    shutdown = false;
 
@@ -1647,13 +1648,14 @@ void cEpgd::loop()
          if (!dbConnected())
             continue;
 
-         // eloquence or cache path changed by the webif
+         // eloquence, cache path or channelmap changed by the webif
 
          if (eloquenceTrigger)
          {
             eloquenceTrigger = false;
             loadEloquence();
             loadCachePath();
+            reloadChannelmap();
          }
 
          // all 15 minutes perform timer conflict check
@@ -1674,6 +1676,14 @@ void cEpgd::loop()
          {
             lastWakeupCheckAt = time(0);
             wakeupVdrsForTimers();
+         }
+
+         // hourly check if the channel lists of the providers are outdated
+
+         if (!doShutDown() && lastChannelListCheckAt < time(0) - tmeSecondsPerHour)
+         {
+            lastChannelListCheckAt = time(0);
+            updateChannelLists();
          }
 
          // --------

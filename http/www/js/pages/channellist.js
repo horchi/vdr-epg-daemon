@@ -9,6 +9,7 @@ import { field, checkbox, select } from '../forms.js';
 import { loadChannels } from '../data.js';
 import { logoButton, sourceBadges } from '../channelrow.js';
 import { channelpediaDialog, mergeData } from '../channelpedia.js';
+import { sourcesDialog } from '../channelsources.js';
 import { helpLink } from './help.js';
 import tr from '../../lang/de.js';
 
@@ -80,8 +81,9 @@ export function mergeOrder(entries, order) {
 }
 
 // ---------------------------------------------------------------------------
+// map: EPG sources of the channels by the channelmap.conf (data/channelmap), null if not available
 
-export function channelListTab($body, list, reload) {
+export function channelListTab($body, list, map, reload) {
    const trc = tr.pages.editChannels;
 
    // items: { type: 'G', name, number } or { type: 'C', id, name, visible, sources, data, state }
@@ -91,15 +93,21 @@ export function channelListTab($body, list, reload) {
 
    const fresh = !list.version && list.stamp !== takenStamp;
    const entries = fresh ? mergeOrder(list.entries, state.channelOrder) : list.entries;
+   const mapChanges = new Map();                  // channel id -> changed EPG sources
    let items = entries.map((e) => e.type === 'G' ? { type: 'G', name: e.name || '', number: e.number || 0 } : channelItem(e.id, e.name, e.data));
    const listed = new Set(items.map((i) => i.id));
-   let others = state.channelOrder.filter((id) => !listed.has(id)).map((id) => channelItem(id));
-   const unreleased = list.stamp > list.version;
+
+   // channels which are only part of the channelmap - the epgd removes the ones without a source with a delay
+
+   let others = state.channelOrder.filter((id) => !listed.has(id) && (!map || map.channels[id])).map((id) => channelItem(id));
+   let unreleased = list.stamp > list.version;
    let dirty = false;
    const $save = saveButton(save).addClass('ch-save');
 
    const $filter = $('<input type="search" class="input" placeholder="Filter (Name, Gruppe oder ID) …">').on('input', renderList);
    const $count = $('<span class="dim">');
+   const $unmapped = button('alert', 'Ohne EPG-Quelle', () => { $unmapped.toggleClass('active'); renderList(); })
+      .attr('title', 'Nur Kanäle ohne Zuordnung zu einer EPG-Quelle zeigen').toggle(!!map);
    const $list = $('<ol class="ch-list ch-central">');
    const $others = $('<ol class="ch-list no-sort">');
 
@@ -109,6 +117,7 @@ export function channelListTab($body, list, reload) {
          $('<span>').text(fresh ? 'Das ist deine bisherige Kanalliste, ergänzt um die übrigen Kanäle des VDR. Kanäle lassen sich jetzt auch in andere Gruppen verschieben. An die VDRs geht die Liste erst nach dem Speichern.'
             : 'Diese Liste ist noch nicht gespeichert, die VDRs übernehmen sie erst nach dem Speichern.')) : null,
       stickyBar($('<div class="toolbar">').append($filter, $count, $('<div class="seg seg-wrap">').append(
+         $unmapped,
          button('plus', 'Neue Gruppe', () => groupDialog()),
          button('check', 'Alle sichtbar', () => setVisible(true)),
          button('close', 'Alle ausblenden', () => setVisible(false)),
@@ -122,7 +131,8 @@ export function channelListTab($body, list, reload) {
 
    function setDirty(on) {
       dirty = on;
-      $save.prop('disabled', !dirty && !unreleased).attr('title', dirty ? 'Es gibt ungespeicherte Änderungen' : unreleased ? 'Die Liste ist noch nicht gespeichert' : 'Keine Änderungen');
+      const any = dirty || mapChanges.size > 0 || others.some((i) => i.removed);
+      $save.prop('disabled', !any && !unreleased).attr('title', any ? 'Es gibt ungespeicherte Änderungen' : unreleased ? 'Die Liste ist noch nicht gespeichert' : 'Keine Änderungen');
    }
 
    function button(ico, label, fn) {
@@ -131,7 +141,8 @@ export function channelListTab($body, list, reload) {
 
    function channelItem(id, name, data) {
       const c = state.channels[id] || {};
-      return { type: 'C', id, name: c.name || name || '', visible: c.visible ?? 1, sources: c.sources || {}, data };
+      return { type: 'C', id, name: c.name || name || '', visible: c.visible ?? 1, data,
+         sources: map ? mapChanges.get(id) || map.channels[id] || [] : c.sources || {} };
    }
 
    // number like VDR does it: consecutive, a group may set a higher start number
@@ -148,11 +159,14 @@ export function channelListTab($body, list, reload) {
       return map;
    }
 
+   const isUnmapped = (i) => !!map && !i.removed && !i.sources.length;
+
    // filtered items with the group they belong to, matching the group name shows the whole group
 
    function filtered() {
       const f = $filter.val().toLowerCase().trim();
-      const match = (i, group) => !f || [i.name, i.id, group?.name || ''].some((t) => t.toLowerCase().includes(f));
+      const unmapped = $unmapped.hasClass('active');
+      const match = (i, group) => (!unmapped || isUnmapped(i)) && (!f || [i.name, i.id, group?.name || ''].some((t) => t.toLowerCase().includes(f)));
       const res = [];
       let group = null;
 
@@ -161,7 +175,7 @@ export function channelListTab($body, list, reload) {
          else if (match(i, group)) res.push({ i, group });
       }
 
-      return { all: !f, res, others: others.filter((i) => match(i)) };
+      return { all: !f && !unmapped, res, others: others.filter((i) => match(i)) };
    }
 
    function setVisible(on) {
@@ -179,6 +193,7 @@ export function channelListTab($body, list, reload) {
       const no = numbers();
       const total = items.filter((i) => i.type === 'C' && !i.removed).length;
 
+      $unmapped.children('span').text('Ohne EPG-Quelle (' + [...items, ...others].filter((i) => i.type === 'C' && isUnmapped(i)).length + ')');
       $count.text(all ? total + ' Kanäle' : res.length + ' / ' + total);
       $list.empty().toggleClass('no-sort', !all);
 
@@ -200,7 +215,9 @@ export function channelListTab($body, list, reload) {
 
       if (rest.length)
          $others.append($('<li class="ch-group-head">').append($('<span>').text('Nicht in der Kanalliste'),
-            $('<span class="dim">').text(rest.length + ' – nur aus der channelmap, wird nicht verteilt')), rest.map((i) => channelRow(i, 0, false)));
+            $('<span class="dim">').text(rest.length + ' – nur aus der channelmap, wird nicht verteilt'),
+            map ? $('<span class="ch-group-btns">').append(iconButton('trash', 'EPG-Quellen aller angezeigten Kanäle auskommentieren').addClass('btn-flat')
+               .on('click', () => disableSources(rest, true))) : null), rest.map((i) => channelRow(i, 0, false)));
    }
 
    function handle() {
@@ -241,11 +258,18 @@ export function channelListTab($body, list, reload) {
             number ? $('<span class="ch-no dim">').text(number) : null,
             i.name ? $('<span>').text(i.name) : $('<span class="dim">').text('(kein Name)')),
          $('<span class="ch-id dim">').text(i.id),
-         $('<span class="ch-tail">').append(i.state ? $('<span class="badge ch-state">').text(i.state) : null, sourceBadges(i.sources),
-            i.removed ? $('<span class="badge">').text('wird entfernt') : null,
+         $('<span class="ch-tail">').append(i.state ? $('<span class="badge ch-state">').text(i.state) : null,
+            isUnmapped(i) ? $('<span class="badge ch-unmapped">').attr('title', 'Der Kanal ist keiner EPG-Quelle zugeordnet').text('ohne EPG-Quelle') : sourceBadges(i.sources),
+            map && !i.removed ? iconButton('edit', 'EPG-Quellen bearbeiten').addClass('btn-flat').on('click', () => editSources(i)) : null,
+            i.removed ? $('<span class="badge">').text(listed ? 'wird entfernt' : 'wird auskommentiert') : null,
+            !listed && map ? iconButton(i.removed ? 'repeat' : 'trash', i.removed ? 'Doch nicht auskommentieren' : 'EPG-Quellen des Kanals auskommentieren')
+               .addClass('btn-flat').on('click', () => disableSources([i], !i.removed)) : null,
             listed ? iconButton(i.removed ? 'repeat' : 'trash', i.state === 'neu' ? 'Doch nicht übernehmen' : i.removed ? 'Doch nicht entfernen' : 'Aus der Kanalliste entfernen')
                .addClass('btn-flat').on('click', () => {
-                  if (i.state === 'neu') items.splice(items.indexOf(i), 1);
+                  if (i.state === 'neu') {
+                     items.splice(items.indexOf(i), 1);
+                     mapChanges.delete(i.id);
+                  }
                   else i.removed = !i.removed;
                   changed();
                }) : null,
@@ -291,6 +315,35 @@ export function channelListTab($body, list, reload) {
                if (!g)
                   $list.children().last()[0].scrollIntoView({ block: 'center' });
             } }]
+      });
+   }
+
+   // comment out the EPG sources of channels which are not part of the list
+
+   function disableSources(rows, on) {
+      for (const i of rows) {
+         i.removed = on;
+         mapChanges.delete(i.id);
+         i.sources = map.channels[i.id] || [];
+      }
+
+      setDirty(dirty);
+      renderList();
+   }
+
+   // EPG sources of a channel
+
+   function editSources(i) {
+      sourcesDialog({
+         channel: i, available: map.sources, providers: map.providers,
+         onApply: (sources) => {
+            const key = (list) => JSON.stringify(list.map((s) => [s.source, s.extid, s.merge, !!s.vps]).sort());
+
+            i.sources = sources;
+            key(sources) === key(map.channels[i.id] || []) ? mapChanges.delete(i.id) : mapChanges.set(i.id, sources);
+            setDirty(dirty);
+            renderList();
+         }
       });
    }
 
@@ -432,18 +485,38 @@ export function channelListTab($body, list, reload) {
 
       if (removed.length && !await confirmBox((removed.length === 1 ? 'Der Kanal „' + removed[0].name + '“ wird' : removed.length + ' Kanäle werden')
             + ' aus der zentralen Kanalliste entfernt. VDRs, bei denen das Löschen eingeschaltet ist, löschen '
-            + (removed.length === 1 ? 'ihn' : 'sie') + ' ebenfalls. Fortfahren?', 'Kanäle entfernen'))
+            + (removed.length === 1 ? 'ihn' : 'sie') + ' ebenfalls. Ihre EPG-Quellen werden in der channelmap.conf auskommentiert. Fortfahren?', 'Kanäle entfernen'))
          return;
 
+      for (const i of removed) mapChanges.delete(i.id);          // commented out by the server
+
+      if (mapChanges.size && !await confirmBox('Die EPG-Quellen von ' + (mapChanges.size === 1 ? 'einem Kanal' : mapChanges.size + ' Kanälen')
+            + ' wurden geändert. Der epgd löscht die Sendungen der geänderten Quellen und lädt sie neu, bis dahin fehlen sie im EPG. Fortfahren?', 'EPG-Quellen geändert'))
+         return;
+
+      const listChanged = dirty || unreleased;
+      const disable = others.filter((i) => i.removed).map((i) => i.id);
+      const channelmap = mapChanges.size || disable.length ? { stamp: map.stamp, channels: Object.fromEntries(mapChanges), disable } : undefined;
+
       try {
-         await busy(post('data/save-channellist', {
+         const res = await busy(listChanged ? post('data/save-channellist', {
             version: list.version,
             entries: items.filter((i) => !i.removed).map((i) => i.type === 'G' ? { type: 'G', name: i.name, number: i.number } : { type: 'C', id: i.id, visible: i.visible, data: i.state ? i.data : undefined }),
-            others: others.map((i) => ({ id: i.id, visible: i.visible }))
-         }));
+            others: others.map((i) => ({ id: i.id, visible: i.visible })),
+            channelmap
+         }) : post('data/save-channelmap', channelmap));
 
+         const triggered = res.triggered !== false;               // missing: channelmap not changed
+         mapChanges.clear();
+         others.forEach((i) => { i.removed = false; });
+         unreleased = false;
          setDirty(false);
-         toast(list.vdrs?.length ? tr.dataSaved + ', wird an die VDRs verteilt' : tr.dataSaved);
+
+         if (res.warning)
+            toast('Die EPG-Quellen wurden nicht angepasst: ' + res.warning, { error: true });
+
+         toast(!triggered ? tr.dataSaved + ', der epgd ist nicht erreichbar und übernimmt die EPG-Quellen mit seinem nächsten Start'
+            : listChanged && list.vdrs?.length ? tr.dataSaved + ', wird an die VDRs verteilt' : tr.dataSaved, triggered ? {} : { timeout: 8000 });
          await loadChannels();
          await reload();
       }
@@ -453,7 +526,7 @@ export function channelListTab($body, list, reload) {
    setDirty(false);
    renderList();
 
-   const warn = (ev) => { if (dirty) { ev.preventDefault(); ev.returnValue = ''; } };
+   const warn = (ev) => { if (dirty || mapChanges.size || others.some((i) => i.removed)) { ev.preventDefault(); ev.returnValue = ''; } };
    window.addEventListener('beforeunload', warn);
    return () => window.removeEventListener('beforeunload', warn);
 }

@@ -257,7 +257,7 @@ int Epgdata::ready()
    if (isEmpty(pin))
       return no;
 
-   if (count == na)
+   if (count <= 0)       // the first channel may be added at runtime
    {
       char* where;
 

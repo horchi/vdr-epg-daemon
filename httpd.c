@@ -97,12 +97,14 @@ cEpgHttpd::UserRight cEpgHttpd::userrights[] =
 
    { "/data/users",             umConfig                 },
    { "/data/channellist",       umConfigEdit             },
+   { "/data/channelmap",        umConfigEdit             },
 
    // data store
 
    { "/data/sendmail",          umAll                    },
    { "/data/save-channels",     umConfigEdit             },
    { "/data/save-channellist",  umConfigEdit             },
+   { "/data/save-channelmap",   umConfigEdit             },
    { "/data/init-channellist",  umConfigEdit             },
    { "/data/save-vdr",          umConfigEdit             },
    { "/data/delete-timerjobs",  umTimerEdit              },
@@ -1096,6 +1098,17 @@ int cEpgHttpd::initDb()
 
    status += selectChannelList->prepare();
 
+   // select name from channellist where channelid = ?
+
+   selectListById = new cDbStatement(channelListDb);
+
+   selectListById->build("select ");
+   selectListById->bind("NAME", cDBS::bndOut);
+   selectListById->build(" from %s where ", channelListDb->TableName());
+   selectListById->bind("CHANNELID", cDBS::bndIn | cDBS::bndSet);
+
+   status += selectListById->prepare();
+
    // select name, ip, svdrp from vdrs
    //    where state = 'attached' and svdrp > 0 and master = 'Y'
 
@@ -1358,6 +1371,7 @@ int cEpgHttpd::exitDb()
    delete updateMap;                 updateMap = 0;
    delete updateMapByList;           updateMapByList = 0;
    delete selectChannelList;         selectChannelList = 0;
+   delete selectListById;            selectListById = 0;
    delete selectMasterVdr;           selectMasterVdr = 0;
    delete updateTimerAName;          updateTimerAName = 0;
    delete updateDoneAName;           updateDoneAName = 0;
@@ -1662,6 +1676,8 @@ int cEpgHttpd::performDataRequest(MHD_Connection* tcp, const char* url, MemorySt
          statusCode = doVdrs(tcp, response);
       else if (strcmp(method, "channellist") == 0)
          statusCode = doChannelList(tcp, response);
+      else if (strcmp(method, "channelmap") == 0)
+         statusCode = doChannelMap(tcp, response);
       else if (strcmp(method, "users") == 0)
          statusCode = doUsers(tcp, response);
       else if (strcmp(method, "updatesearchtimer") == 0)
@@ -1849,6 +1865,8 @@ int cEpgHttpd::performPostData(const char* url, MemoryStruct* data)
          statusCode = saveVdr(jInData, response);
       else if (strcmp(url, "/data/save-channellist") == 0)
          statusCode = saveChannelList(jInData, response);
+      else if (strcmp(url, "/data/save-channelmap") == 0)
+         statusCode = saveChannelMap(jInData, response);
       else if (strcmp(url, "/data/init-channellist") == 0)
          statusCode = initChannelList(jInData, response);
       else if (strcmp(url, "/data/login") == 0)

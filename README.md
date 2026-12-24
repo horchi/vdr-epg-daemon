@@ -217,7 +217,7 @@ it's not a bad idea to learn something about your Linux's init system and init s
 - Unpack
 - Modify `Make.config` (`BINDEST`, `PLGDEST` and `INIT_SYSTEM`) to meet your local system's requirements
 - Call `make`
-- Call `make plugins`
+- Call `make plugins` (to exclude a plugin rename its folder in `./PLUGINS` to `<name>.bak`)
 - Call `make install`
 - Call `make install-plugins`
 - Create directory `/etc/epgd`
@@ -327,7 +327,12 @@ the epg2vdr plugin, there is no need to edit the `channels.conf` of each VDR.
 - The list is taken once from the master VDR (the one with the active EPG handler), from then on the list in the
   database is the original.
 - New channels and changed tuning data can be imported from [channelpedia](https://channelpedia.yavdr.com). To get
-  EPG by epgd new channels have to be added to the `channelmap.conf`.
+  EPG by epgd assign the EPG sources to new channels.
+- The EPG sources of the channels (`channelmap.conf`) can be edited there too, channels without a source are marked. Only
+  the lines of the changed channels are touched, the previous version is kept as `channelmap.conf.bak`. The epgd reloads
+  the file and the events of the changed sources immediately.
+- The lines of channels removed from the list are commented out with `//- ` in the `channelmap.conf` and activated again
+  when the channel comes back.
 - Saving releases the list. What a VDR does with it is selected per VDR (*Einstellungen → VDRs*), by default nothing:
   - add missing channels and update existing ones (only channels of a source the VDR can receive; names, PIDs and
     transponders are not touched as far as VDR maintains them itself, see the VDR setup option *Update channels*)

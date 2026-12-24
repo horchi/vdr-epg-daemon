@@ -55,6 +55,11 @@ int PluginLoader::load()
 
       if (!error)
          plugin = (Plugin*)creator();
+
+      // optional, only for plugins which know the channels of their provider
+
+      *(void**)(&channelsFct) = dlsym(handle, "EPGPluginChannels");
+      dlerror();
    }
 
    if (error)

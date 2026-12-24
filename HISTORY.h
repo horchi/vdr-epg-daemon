@@ -4,7 +4,7 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.37"
+#define _VERSION     "1.4.38"
 #define VERSION_DATE "24.12.2026"
 #define DB_API       9
 
@@ -16,6 +16,12 @@
 
 /*
  * ------------------------------------
+
+2026-12-24: version 1.4.38 (horchi)
+   - Added: webif, edit the EPG sources of the channels (channelmap.conf)
+   - Change: epgd, reload of the channelmap without restart
+   - Bugfix: channel mappings got lost on syntax errors in the channelmap.conf
+   - Bugfix: timers moved to another channel if its EPG source was assigned to that channel
 
 2026-12-24: version 1.4.37 (horchi)
    - Added: webif, settings for the paths of channel logos, cache and browser streams

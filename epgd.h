@@ -102,14 +102,21 @@ class PluginLoader
       explicit PluginLoader(const char* name, Plugin* p = nullptr);
       virtual ~PluginLoader();
 
+      // channels of the provider, id -> name (UTF-8)
+
+      typedef std::map<std::string,std::string> Channels;
+
       int load();
       Plugin* getPlugin() { return plugin; }
+      bool hasChannels()  { return channelsFct; }
+      int getChannels(Channels& channels) { return channelsFct ? channelsFct(plugin, channels) : fail; }
 
    private:
 
       char* fileName {};
       void* handle {};
       Plugin* plugin {};
+      int (*channelsFct)(Plugin* plugin, Channels& channels) {};
 };
 
 //***************************************************************************
@@ -224,8 +231,12 @@ class cEpgd : public cFrame, public cSystemNotification
       void setState(cEpgdState::State state, time_t lastUpdate = 0, int silent = no);
 
       int loadChannelmap();
+      int reloadChannelmap();
+      void updateChannelLists();
       int updateMapOrder();
-      int updateMapRow(char* extid, const char* source, const char* chan, int merge, int vps);
+      int updateMapNames();
+      bool isKnownChannel(const std::string& channelId);
+      int updateMapRow(const char* extid, const char* source, const char* chan, int merge, int vps);
       int applyChannelmapChanges();
       int checkConnection();
 
@@ -269,6 +280,7 @@ class cEpgd : public cFrame, public cSystemNotification
       time_t nextUpdateAt {0};
       time_t lastUpdateAt {0};
       time_t lastMergeAt {0};
+      std::string channelmapStamp;          // of the loaded channelmap.conf
 
       bool fullupdate {false};
       bool fullreload {false};

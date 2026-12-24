@@ -5,6 +5,11 @@
  *
  */
 
+#include <dirent.h>
+
+#include <map>
+#include <set>
+
 #include "lib/imgtools.h"
 #include "lib/curl.h"
 
@@ -616,6 +621,37 @@ std::string cEpgHttpd::getLogoDir()
 }
 
 //***************************************************************************
+// Get Channel Name
+//  - by the channelmap, for channels without EPG source by the central channel list
+//***************************************************************************
+
+std::string cEpgHttpd::getChannelName(const char* id)
+{
+   std::string name;
+
+   mapDb->clear();
+   mapDb->setValue("CHANNELID", id);
+
+   if (selectMapById->find())
+      name = notNull(mapChannelName->getStrValue(), "");
+
+   selectMapById->freeResult();
+
+   if (name.empty())
+   {
+      channelListDb->clear();
+      channelListDb->setValue("CHANNELID", id);
+
+      if (selectListById->find())
+         name = notNull(channelListDb->getStrValue("NAME"), "");
+
+      selectListById->freeResult();
+   }
+
+   return name;
+}
+
+//***************************************************************************
 // Do Channel Logo
 //***************************************************************************
 
@@ -640,86 +676,79 @@ int cEpgHttpd::doChannelLogo(MHD_Connection* tcp, json_t* obj, MemoryStruct* dat
 
    std::string logoDir = getLogoDir();
 
-   mapDb->clear();
-   mapDb->setValue("ChannelId", id);
+   std::string name = getChannelName(id);
 
-   if (selectMapById->find())
+   if (!name.empty())
    {
-      if (!isEmpty(mapChannelName->getStrValue()))
+      char* path;
+      char* cnlName = strdup(name.c_str());
+      char* cnlId = strdup(id);
+      Imlib_Image image;
+      Imlib_Load_Error err;
+
+      toCase(logoUpper ? cUpper : cLower, cnlName);
+      toCase(logoUpper ? cUpper : cLower, cnlId);
+
+      asprintf(&path, "%s/%s.%s", logoDir.c_str(), logoById ? cnlId : cnlName, logoSuffix);
+
+      // need fallback to png ?
+
+      if (!fileExists(path) && strcmp(logoSuffix, "svg") == 0)
       {
-         char* path;
-         char* cnlName = strdup(mapChannelName->getStrValue());
-         char* cnlId = strdup(id);
-         Imlib_Image image;
-         Imlib_Load_Error err;
+         free(path);
+         asprintf(&path, "%s/%s.%s", logoDir.c_str(), logoById ? cnlId : cnlName, "png");
 
-         toCase(logoUpper ? cUpper : cLower, cnlName);
-         toCase(logoUpper ? cUpper : cLower, cnlId);
+         if (fileExists(path))
+            tell(eloDebug, "SVG LOGO not found fallback to PNG '%s'", path);
+      }
 
-         asprintf(&path, "%s/%s.%s", logoDir.c_str(), logoById ? cnlId : cnlName, logoSuffix);
-
-         // need fallback to png ?
-
-         if (!fileExists(path) && strcmp(logoSuffix, "svg") == 0)
-         {
-            free(path);
-            asprintf(&path, "%s/%s.%s", logoDir.c_str(), logoById ? cnlId : cnlName, "png");
-
-            if (fileExists(path))
-               tell(eloDebug, "SVG LOGO not found fallback to PNG '%s'", path);
-         }
-
-         if (!fileExists(path))
-         {
-            tell(eloDetail, "Logo '%s' not found", path);
-            free(cnlId);
-            free(path);
-            free(cnlName);
-            selectMapById->freeResult();
-            return buildResponse(obj, MHD_HTTP_NOT_FOUND, "Logo for '%s' not found", id);
-         }
-
-         data->modTime = fileModTime(path);
-
-         tell(eloDetail, "file: %s; expire: %s", l2pTime(data->modTime).c_str(), l2pTime(data->expireAt).c_str());
-
-         if (!data->expireAt || data->modTime > data->expireAt)
-         {
-            // svg and png are delivered as they are (scaled by the browser),
-            //  converting png to jpeg would lose the transparency
-
-            if (strcasecmp(suffixOf(path), "svg") == 0 || strcasecmp(suffixOf(path), "png") == 0)
-            {
-               if (loadFromFile(path, data) == success)
-                  sprintf(data->name, "%.*s", (int)sizeof(data->name)-1, path);
-            }
-            else
-            {
-               image = imlib_load_image_with_error_return(path, &err);
-
-               if (image)
-               {
-                  scaleImageToJpegBuffer(image, data, maxW, maxH);
-                  sprintf(data->contentType, "image/jpg");
-
-                  imlib_context_set_image(image);
-                  imlib_free_image();
-               }
-               else
-                  tell(eloDetail, "The image '%s' could not be loaded, error was '%s' (%d)",
-                       path, strImlibError(err), err);
-            }
-         }
-
+      if (!fileExists(path))
+      {
+         tell(eloDetail, "Logo '%s' not found", path);
          free(cnlId);
          free(path);
          free(cnlName);
+         return buildResponse(obj, MHD_HTTP_NOT_FOUND, "Logo for '%s' not found", id);
       }
+
+      data->modTime = fileModTime(path);
+
+      tell(eloDetail, "file: %s; expire: %s", l2pTime(data->modTime).c_str(), l2pTime(data->expireAt).c_str());
+
+      if (!data->expireAt || data->modTime > data->expireAt)
+      {
+         // svg and png are delivered as they are (scaled by the browser),
+         //  converting png to jpeg would lose the transparency
+
+         if (strcasecmp(suffixOf(path), "svg") == 0 || strcasecmp(suffixOf(path), "png") == 0)
+         {
+            if (loadFromFile(path, data) == success)
+               sprintf(data->name, "%.*s", (int)sizeof(data->name)-1, path);
+         }
+         else
+         {
+            image = imlib_load_image_with_error_return(path, &err);
+
+            if (image)
+            {
+               scaleImageToJpegBuffer(image, data, maxW, maxH);
+               sprintf(data->contentType, "image/jpg");
+
+               imlib_context_set_image(image);
+               imlib_free_image();
+            }
+            else
+               tell(eloDetail, "The image '%s' could not be loaded, error was '%s' (%d)",
+                    path, strImlibError(err), err);
+         }
+      }
+
+      free(cnlId);
+      free(path);
+      free(cnlName);
    }
    else
       tell(eloInfo, "Info: Channelname for '%s' unknown", id);
-
-   selectMapById->freeResult();
 
    return MHD_HTTP_OK;
 }
@@ -743,16 +772,7 @@ int cEpgHttpd::doChannelLogoInfo(MHD_Connection* tcp, json_t* obj)
    getParameter("epgd", "logoById", logoById);
    getParameter("epgd", "logoSuffix", logoSuffix);
 
-   std::string name;
-
-   mapDb->clear();
-   mapDb->setValue("ChannelId", id);
-
-   if (selectMapById->find())
-      name = notNull(mapChannelName->getStrValue(), "");
-
-   selectMapById->freeResult();
-
+   std::string name = getChannelName(id);
    std::string dir = getLogoDir();
    char real[PATH_MAX+TB] {};
 
@@ -1329,6 +1349,91 @@ int cEpgHttpd::doChannelList(MHD_Connection* tcp, json_t* obj)
    json_object_set_new(obj, "stamp", json_integer(stamp));
    json_object_set_new(obj, "vdrs", oVdrs);
    json_object_set_new(obj, "entries", oEntries);
+
+   return MHD_HTTP_OK;
+}
+
+//***************************************************************************
+// Do Channel Map
+//  - EPG sources of the channels as configured in the channelmap.conf (the table
+//    is updated later by the epgd) and the available sources
+//***************************************************************************
+
+int cEpgHttpd::doChannelMap(MHD_Connection* tcp, json_t* obj)
+{
+   cChannelMapFile file(confDir);
+   std::map<std::string,json_t*> channels;
+   std::set<std::string> sources {"vdr"};
+
+   if (file.load() != success)
+      return buildResponse(obj, MHD_HTTP_INTERNAL_SERVER_ERROR, "%s", file.getError().c_str());
+
+   json_t* oChannels = json_object();
+
+   for (const auto& line : file.getLines())
+   {
+      for (const auto& id : line.channels)
+      {
+         json_t*& oSources = channels[id];
+
+         if (!oSources)
+         {
+            oSources = json_array();
+            json_object_set_new(oChannels, id.c_str(), oSources);
+         }
+
+         json_t* o = json_object();
+
+         json_object_set_new(o, "source", json_string(line.source.source.c_str()));
+         json_object_set_new(o, "extid", json_string(line.source.extid.c_str()));
+         json_object_set_new(o, "merge", json_integer(line.source.merge));
+         json_object_set_new(o, "vps", json_boolean(line.source.vps));
+         json_array_append_new(oSources, o);
+         sources.insert(line.source.source);
+      }
+   }
+
+   // the installed plugins, libepgd-<source>.so
+
+   if (DIR* dir = opendir(EpgdConfig.pluginPath))
+   {
+      const std::string prefix {"libepgd-"};
+
+      while (const dirent* entry = readdir(dir))
+      {
+         std::string name = entry->d_name;
+         size_t end = name.find(".so");
+
+         if (name.compare(0, prefix.length(), prefix) == 0 && end != std::string::npos && end > prefix.length())
+            sources.insert(name.substr(prefix.length(), end - prefix.length()));
+      }
+
+      closedir(dir);
+   }
+
+   // the channel lists of the providers, stored by the epgd
+
+   char cachePath[sizeMaxParameterValue+TB] {};
+   getParameter("epgd", "cachePath", cachePath);
+
+   json_t* oNames = json_array();
+   json_t* oProviders = json_object();
+
+   for (const auto& s : sources)
+   {
+      std::string path = std::string(isEmpty(cachePath) ? EpgdConfig.cachePath : cachePath) + "/channels-" + s + ".json";
+
+      json_array_append_new(oNames, json_string(s.c_str()));
+
+      if (json_t* list = json_load_file(path.c_str(), 0, nullptr))
+         json_object_set_new(oProviders, s.c_str(), list);
+   }
+
+   json_object_set_new(obj, "providers", oProviders);
+
+   json_object_set_new(obj, "stamp", json_string(file.getStamp().c_str()));
+   json_object_set_new(obj, "sources", oNames);
+   json_object_set_new(obj, "channels", oChannels);
 
    return MHD_HTTP_OK;
 }

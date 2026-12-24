@@ -12,17 +12,9 @@ Erste Spalte 'Backend', Zweite Spalte 'Frontend'
  TODOs
 -----------------------------------
 
-++ channelmap (Zuordnung der EPG Quellen zu den Kanälen, bisher nur /etc/epgd/channelmap.conf) im WEBIF bearbeiten
-    - je Kanal der zentralen Kanalliste die Quellen mit externer ID, Merge und VPS ändern, hinzufügen und entfernen
-    - Kanäle ohne Zuordnung kennzeichnen, z.B. nach einem Import von channelpedia
-    - auch Kanäle ohne Zuordnung mit Namen und Logo anzeigen (epghttpd sucht den Logo-Namen bisher nur in der channelmap)
-    -> klären: Datei oder DB als Original (loadChannelmap() löscht Zeilen, die nicht in der Datei stehen), Kommentare der Datei
-       erhalten, epgd nach dem Speichern zum Neuladen anstoßen
-    -> klären: Auswahl pro User ermöglichen
-
 ++ WEBIF Seite zum bearbeiten der Aufnahmen (Name, Genre, Category, Serien-Titel, User-ScrapIDs)
    Bearbeitung auch in Gruppen also mit einem Dialog für alle ausgewählten, für ganze Folgen einer Serie oder Staffel
-    -> klären, wie wird das zu den Aufzeichnungen auf der Platte asugerollt
+    -> klären, wie man das zu den Aufzeichnungen auf der Platte ausrollt
 ++ Dialog zur Scrap-Zuordnung einer Aufnahme im WEBIF (Film/Serie/Episode suchen bzw. ID eingeben)
    epghttpd setzt SCRINFOMOVIEID/SCRINFOSERIESID/SCRINFOEPISODEID und SCRNEW = 1 in recordinglist, epgd scrapt neu
    -> ersetzt die scrapinfo Dateien (bisher nur über scraper2vdr eingelesen)
@@ -34,17 +26,12 @@ Erste Spalte 'Backend', Zweite Spalte 'Frontend'
    In epghttpd per WebSocket (MHD upgrade) + forkpty(ssh) + xterm.js nur mit Login und eigenem Benutzerrecht, möglichst HTTPS
    Nur über Konfig Option aktivierbar
 
---------------------------------------------------------
-Braucht man dass wirklich?
---------------------------------------------------------
-
-++ Titel (Namen des Aufzeichnung) im Timer-Dialog bearbeitbar machen
-    -> http://www.vdr-portal.de/board1-news/board2-vdr-news/p1269286-announce-easteregg-epgd-epghttpd-1-0-0-beta1-jetzt-mit-web-serientimer-unterst%C3%BCtzung/#post1269286
-
 -----------------------------------
  Fertig:
 -----------------------------------
 
+== channelmap (Zuordnung der EPG Quellen zu den Kanälen) im WEBIF auf der Kanäle-Seite bearbeiten
+    - Original bleibt /etc/epgd/channelmap.conf, epghttpd ändert nur die betroffenen Zeilen, epgd lädt sie danach neu (SIGURG)
 == Halbautomatischer Abgleich mit yavdr channel Quelle (Import von channelpedia auf der Kanäle-Seite)
 == Kanalliste zentral pflegen und per epg2vdr an die VDRs ausrollen (Plugin-API, nicht SVDRP/channels.conf)
    Datenmodell (epg.dat, DB_API erhöhen):

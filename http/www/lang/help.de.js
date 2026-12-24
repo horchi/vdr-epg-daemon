@@ -353,6 +353,14 @@ export const sections = [
                    des OSD, er wird hier nur angezeigt.</li>
                <li>Rechts stehen die Quellen des Kanals mit ihrem Merge-Wert aus der channelmap
                    (0 kein Merge, 1 führend, 2 Fallback, 3 Fallback + Bilder, siehe <i>EPG Merge</i>).</li>
+               <li><b>EPG-Quellen</b>: Das Stift-Symbol eines Kanals ordnet ihm die Quellen zu, mit der ID des Kanals beim Anbieter,
+                   Merge und VPS. Für tvm und sngtv holt der epgd täglich deren Kanallisten: das ID-Feld sucht darin nach Name
+                   oder ID, die besten Treffer für den Kanal stehen oben. Kanäle ohne Zuordnung sind markiert, <i>Ohne EPG-Quelle</i> zeigt nur diese. Beim Speichern
+                   werden nur die betroffenen Zeilen der <code>channelmap.conf</code> geändert, die vorherige Fassung bleibt als
+                   <code>channelmap.conf.bak</code> erhalten. Der epgd lädt die Sendungen der geänderten Quellen danach neu.</li>
+               <li>Wird ein Kanal aus der Liste entfernt, werden seine Zeilen in der <code>channelmap.conf</code> mit
+                   <code>//-</code> auskommentiert und bei seiner Rückkehr wieder aktiviert. Bei Kanälen unter <i>Nicht in der
+                   Kanalliste</i> geht das über das Papierkorb-Symbol.</li>
                <li>Ein Klick auf das Logo zeigt, wie es gesucht wird (Schlüssel, Verzeichnis, Datei).</li>
                <li>Filter und die Aktionen <i>Alle sichtbar</i> / <i>Alle ausblenden</i> wirken auf die gefilterten Kanäle.</li>
             </ul>
@@ -371,7 +379,7 @@ export const sections = [
                    vorhandener Kanäle bleibt erhalten. Kanäle, die schon in der Liste sind, sind als <i>vorhanden</i> markiert.
                    Radio, verschlüsselte und vorhandene Kanäle lassen sich ein- und ausblenden. Der Filter ist ein regulärer
                    Ausdruck für Name oder Gruppe (z.B. <code>^sat|hd$</code>). Übernommen wird erst mit dem Speichern. EPG vom
-                   epgd bekommen neue Kanäle nur, wenn sie in der <code>channelmap.conf</code> einer Quelle zugeordnet sind.</li>
+                   epgd bekommen neue Kanäle nur, wenn ihnen eine EPG-Quelle zugeordnet ist.</li>
                <li>Das Papierkorb-Symbol entfernt einen Kanal beim nächsten Speichern aus der Liste, bis dahin lässt es sich
                    zurücknehmen. Auf den VDRs wird er nur gelöscht, wenn das dort eingeschaltet ist.</li>
                <li><b>Vom VDR übernehmen</b> ersetzt die Liste durch die des Master-VDR, inkl. dessen Reihenfolge und Gruppen.</li>
@@ -596,7 +604,7 @@ export const sections = [
                 externen Anbieter kommen (z. B. weiter als 72 Stunden in der Zukunft).</li>
          </ul>
          <h4>Rolle eines Anbieters je Kanal (channelmap.conf)</h4>
-         <p>Das Verhalten wird in der <i>channelmap.conf</i> über den <b>merge</b>-Wert jeder Zeile festgelegt. Er bestimmt
+         <p>Das Verhalten wird in der <i>channelmap.conf</i> (oder unter <i>Einstellungen › Kanäle</i>) über den <b>merge</b>-Wert jeder Zeile festgelegt. Er bestimmt
          die Rolle des Anbieters auf diesem Kanal – er ist kein Kürzel für einen Anbieter, jeder Anbieter kann auf jedem
          Kanal jede Rolle haben.</p>
          <table class="help-table">

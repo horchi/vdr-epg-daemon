@@ -208,7 +208,7 @@ int main(int argc, char** argv)
    ::signal(SIGHUP,  cEpgd::triggerF);
    ::signal(SIGUSR1, cEpgd::triggerF);
    ::signal(SIGUSR2, cEpgd::triggerF);
-   ::signal(SIGURG,  cEpgd::triggerF);   // reload eloquence and cache path
+   ::signal(SIGURG,  cEpgd::triggerF);   // reload eloquence, cache path and channelmap
 
    // do work ...
 

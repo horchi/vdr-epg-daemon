@@ -294,12 +294,21 @@ function channelsTab($body) {
          catch (e) { error = e.message; }
       }
 
+      // EPG sources, not editable if the channelmap.conf can't be read
+
+      let map = null;
+
+      if (!stopped && list?.entries?.length) {
+         try { map = await busy(get('data/channelmap')); }
+         catch (e) { if (e.status !== 404) toastError(e); }
+      }
+
       if (stopped)
          return;
 
       cleanup?.();
       $body.empty();
-      cleanup = list?.entries?.length ? channelListTab($body, list, build) : channelOrderTab($body, error, build);
+      cleanup = list?.entries?.length ? channelListTab($body, list, map, build) : channelOrderTab($body, error, build);
    }
 
    build();

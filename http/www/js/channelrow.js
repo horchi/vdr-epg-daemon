@@ -55,16 +55,19 @@ async function logoDialog(r) {
    });
 }
 
-// sources of the channel (channelmap rows) with their merge role
+export const mergeRoles = { 0: 'kein Merge', 1: 'führend', 2: 'Fallback', 3: 'Fallback + Bilder' };
+
+// sources of the channel with their merge role, either the channelmap rows of data/channels
+//   ({ <source>: { externalid, merge } }) or the ones of data/channelmap ([{ source, extid, merge, vps }])
 
 export function sourceBadges(sources) {
-   const roles = { 0: 'kein Merge', 1: 'führend', 2: 'Fallback', 3: 'Fallback + Bilder' };
    const rank = (m) => m === 0 ? 9 : m;
-   const list = Object.entries(sources).map(([src, s]) => ({ src, extid: s.externalid ?? s.extid ?? '', merge: Number(s.merge ?? 0) }))
+   const rows = Array.isArray(sources) ? sources : Object.entries(sources).map(([source, s]) => ({ ...s, source }));
+   const list = rows.map((s) => ({ src: s.source, extid: s.externalid ?? s.extid ?? '', merge: Number(s.merge ?? 0), vps: s.vps }))
       .sort((a, b) => rank(a.merge) - rank(b.merge) || a.src.localeCompare(b.src));
 
    return $('<span class="ch-src">').append(list.map((s) =>
       $('<span class="badge ch-src-badge">').addClass('merge-' + s.merge)
-         .attr('title', s.src + (s.extid && s.extid !== '000' ? ' (ID ' + s.extid + ')' : '') + ' – Merge ' + s.merge + ': ' + (roles[s.merge] || '?'))
+         .attr('title', s.src + (s.extid && s.extid !== '000' ? ' (ID ' + s.extid + ')' : '') + ' – Merge ' + s.merge + ': ' + (mergeRoles[s.merge] || '?') + (s.vps ? ', VPS' : ''))
          .text(s.src + ':' + s.merge)));
 }

@@ -138,7 +138,11 @@ static int channelOfLine(const char* line, std::string& id, std::string& name)
 //  { "version": <version the changes are based on>,
 //    "entries": [ { "type": "G", "name": "HD", "number": 0 },
 //                 { "type": "C", "id": "S19.2E-1-1019-10301", "visible": 1 }, ... ],
-//    "others":  [ { "id": ..., "visible": 1 }, ... ] }     - channels of the channelmap only
+//    "others":  [ { "id": ..., "visible": 1 }, ... ],      - channels of the channelmap only
+//    "channelmap": { ... } }                               - optional, changed EPG sources, see saveChannelMap()
+//
+//  - the EPG sources of removed channels are commented out in the channelmap.conf, and
+//    activated again when the channel comes back
 //***************************************************************************
 
 int cEpgHttpd::saveChannelList(json_t* jInData, json_t* response)
@@ -160,6 +164,22 @@ int cEpgHttpd::saveChannelList(json_t* jInData, json_t* response)
 
    if (!json_is_array(jEntries))
       return buildResponse(response, MHD_HTTP_BAD_REQUEST, "Error: Got unexpected json object");
+
+   // check the changes of the EPG sources first, without changes a broken file doesn't matter
+
+   cChannelMapFile mapFile(confDir);
+   ChannelMapChanges mapChanges;
+   std::string mapError;
+
+   if (json_t* jMap = json_object_get(jInData, "channelmap"))
+   {
+      int state = checkChannelMap(jMap, mapFile, mapChanges, response);
+
+      if (state != MHD_HTTP_OK)
+         return state;
+   }
+   else if (mapFile.load() != success)
+      mapError = mapFile.getError();
 
    connection->startTransaction();
 
@@ -189,6 +209,7 @@ int cEpgHttpd::saveChannelList(json_t* jInData, json_t* response)
       e.name = channelListDb->getStrValue("NAME");
       e.data = channelListDb->getStrValue("DATA");
       known[e.id] = e;
+      mapChanges.disable.insert(e.id);           // reduced to the removed ones below
    }
 
    selectChannelList->freeResult();
@@ -335,7 +356,215 @@ int cEpgHttpd::saveChannelList(json_t* jInData, json_t* response)
 
    triggerVdrs("CHANNELS", "epg2vdr");
 
+   // EPG sources of removed and returned channels
+
+   for (const auto& id : used)
+      mapChanges.disable.erase(id);
+
+   for (const auto& id : mapChanges.disable)
+      mapChanges.channels.erase(id);
+
+   mapChanges.enable = used;
+
+   if (mapError.empty())
+      storeChannelMap(mapFile, mapChanges, response, mapError);
+
+   if (!mapError.empty())
+      json_object_set_new(response, "warning", json_string(mapError.c_str()));
+
    return buildResponse(response, MHD_HTTP_OK, "stored");
+}
+
+//***************************************************************************
+// Save Channel Map
+//  - change the EPG sources of channels in the channelmap.conf, the epgd reloads it
+//
+//  { "stamp": <stamp of the file the changes are based on>,
+//    "channels": { "S19.2E-1-1019-10301": [ { "source": "tvm", "extid": "1", "merge": 1, "vps": false }, ... ], ... },
+//    "disable": [ <channelid>, ... ] }                           - comment out the lines of this channels
+//***************************************************************************
+
+int cEpgHttpd::saveChannelMap(json_t* jInData, json_t* response)
+{
+   cChannelMapFile file(confDir);
+   ChannelMapChanges changes;
+   int status = checkChannelMap(jInData, file, changes, response);
+
+   if (status != MHD_HTTP_OK)
+      return status;
+
+   std::string error;
+
+   if (storeChannelMap(file, changes, response, error) != success)
+      return buildResponse(response, MHD_HTTP_INTERNAL_SERVER_ERROR, "%s", error.c_str());
+
+   return buildResponse(response, MHD_HTTP_OK, "stored");
+}
+
+//***************************************************************************
+// Check Channel Map
+//  - load the file and check the requested changes
+//***************************************************************************
+
+int cEpgHttpd::checkChannelMap(json_t* jMap, cChannelMapFile& file, ChannelMapChanges& changes, json_t* response)
+{
+   static const char* alnum = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+   auto isValid = [](const std::string& s, const char* extra, size_t max)
+   { return !s.empty() && s.length() <= max && s.find_first_not_of(std::string(alnum) + extra) == std::string::npos; };
+
+   const size_t maxId = mapDb->getField("CHANNELID")->getSize();
+   const char* id;
+   json_t* jSources;
+   size_t index;
+   json_t* o;
+
+   if (!json_is_object(json_object_get(jMap, "channels")) && !json_is_array(json_object_get(jMap, "disable")))
+      return buildResponse(response, MHD_HTTP_BAD_REQUEST, "Error: Got unexpected json object");
+
+   if (file.load() != success)
+      return buildResponse(response, MHD_HTTP_INTERNAL_SERVER_ERROR, "%s", file.getError().c_str());
+
+   if (file.getStamp() != getStringFromJson(jMap, "stamp", ""))
+      return buildResponse(response, MHD_HTTP_CONFLICT, "Die channelmap.conf wurde inzwischen geändert, bitte die Seite neu laden");
+
+   json_array_foreach(json_object_get(jMap, "disable"), index, o)
+   {
+      const char* channel = json_is_string(o) ? json_string_value(o) : "";
+
+      if (!isValid(channel, ".-", maxId))
+         return buildResponse(response, MHD_HTTP_BAD_REQUEST, "Ungültige Kanal-ID '%s'", channel);
+
+      changes.disable.insert(channel);
+   }
+
+   json_object_foreach(json_object_get(jMap, "channels"), id, jSources)
+   {
+      std::set<std::string> used;
+
+      if (!isValid(id, ".-", maxId) || !json_is_array(jSources))
+         return buildResponse(response, MHD_HTTP_BAD_REQUEST, "Ungültige Kanal-ID '%s'", id);
+
+      auto& sources = changes.channels[id];
+
+      json_array_foreach(jSources, index, o)
+      {
+         cChannelMapFile::Source s;
+
+         s.source = getStringFromJson(o, "source", "");
+         s.extid = getStringFromJson(o, "extid", "");
+         s.merge = getIntFromJson(o, "merge", 1);
+         s.vps = json_is_true(json_object_get(o, "vps"));
+
+         if (s.source == "vdr")
+         {
+            s.merge = 0;
+
+            if (s.extid.empty() || !isZero(s.extid.c_str()))
+               s.extid = "000";
+         }
+
+         if (!isValid(s.source, "_-", mapDb->getField("SOURCE")->getSize()) ||
+             !isValid(s.extid, "._-", mapDb->getField("EXTERNALID")->getSize()) ||
+             (s.source != "vdr" && isZero(s.extid.c_str())) || s.merge < 0 || s.merge > 3)
+            return buildResponse(response, MHD_HTTP_BAD_REQUEST, "Ungültige EPG-Quelle '%s:%s' für Kanal '%s'",
+                                 s.source.c_str(), s.extid.c_str(), id);
+
+         if (!used.insert(s.source).second)
+            return buildResponse(response, MHD_HTTP_BAD_REQUEST, "EPG-Quelle '%s' ist für Kanal '%s' doppelt",
+                                 s.source.c_str(), id);
+
+         sources.push_back(s);
+      }
+   }
+
+   return MHD_HTTP_OK;
+}
+
+//***************************************************************************
+// Store Channel Map
+//  - apply the changes to the loaded file, store it (if changed) and trigger the epgd
+//***************************************************************************
+
+int cEpgHttpd::storeChannelMap(cChannelMapFile& file, const ChannelMapChanges& changes, json_t* response, std::string& error)
+{
+   auto nameOf = [this](const std::string& channel)
+   {
+      std::string name = getChannelName(channel.c_str());
+      std::replace_if(name.begin(), name.end(), [](unsigned char c) { return c < ' '; }, ' ');
+      return name;
+   };
+
+   bool changed {!changes.channels.empty()};
+
+   for (const auto& channel : changes.disable)
+   {
+      if (file.disable(channel, nameOf(channel)))
+      {
+         tell(eloInfo, "Commented out the EPG sources of channel '%s'", channel.c_str());
+         changed = true;
+      }
+   }
+
+   for (const auto& channel : changes.enable)
+   {
+      if (file.enable(channel))
+      {
+         tell(eloInfo, "Activated the EPG sources of channel '%s'", channel.c_str());
+         changed = true;
+      }
+   }
+
+   if (!changed)
+      return success;
+
+   // new channels are added behind their predecessor of the channel list, work in this order
+
+   std::vector<std::string> order;
+
+   channelListDb->clear();
+
+   for (int f = selectChannelList->find(); f; f = selectChannelList->fetch())
+   {
+      if (channelListDb->hasCharValue("TYPE", 'C'))
+         order.push_back(channelListDb->getStrValue("CHANNELID"));
+   }
+
+   selectChannelList->freeResult();
+
+   for (const auto& [channel, sources] : changes.channels)
+   {
+      if (std::find(order.begin(), order.end(), channel) == order.end())
+         order.push_back(channel);
+   }
+
+   std::vector<std::string> predecessors;
+
+   for (const auto& channel : order)
+   {
+      auto it = changes.channels.find(channel);
+
+      if (it != changes.channels.end())
+      {
+         file.setSources(channel, it->second, nameOf(channel), predecessors);
+         tell(eloInfo, "Changed EPG sources of channel '%s'", channel.c_str());
+      }
+
+      predecessors.insert(predecessors.begin(), channel);
+   }
+
+   if (file.store() != success)
+   {
+      error = file.getError();
+      tell("Error: %s", error.c_str());
+      return fail;
+   }
+
+   // if the epgd isn't running it takes the changes with its next start
+
+   json_object_set_new(response, "triggered", json_boolean(triggerEpgd(SIGURG) == success));
+
+   return success;
 }
 
 //***************************************************************************

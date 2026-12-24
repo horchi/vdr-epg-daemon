@@ -162,7 +162,7 @@ export async function channelpediaDialog({ known, groups, onApply }) {
          $('<div class="toolbar">').append($filter, radio.$el, encrypted.$el, existing.$el, all.$el),
          $info, $list,
          field('Neue Kanäle einfügen in', $group),
-         $('<p class="dim small">').text('Übernommen wird erst mit dem Speichern der Kanalliste. EPG vom epgd bekommen neue Kanäle nur, wenn sie in der channelmap.conf einer Quelle zugeordnet sind.')),
+         $('<p class="dim small">').text('Übernommen wird erst mit dem Speichern der Kanalliste. EPG vom epgd bekommen neue Kanäle nur, wenn ihnen danach eine EPG-Quelle zugeordnet wird.')),
       buttons: [
          { text: tr.cancel },
          { text: tr.apply, primary: true, click: () => {
