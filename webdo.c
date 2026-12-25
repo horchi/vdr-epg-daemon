@@ -1365,13 +1365,40 @@ int cEpgHttpd::doChannelMap(MHD_Connection* tcp, json_t* obj)
    std::map<std::string,json_t*> channels;
    std::set<std::string> sources {"vdr"};
 
-   if (file.load() != success)
+   // with syntax errors deliver the readable lines and the errors, the file can't be changed then
+
+   if (file.load() != success && file.getSyntaxErrors().empty())
       return buildResponse(obj, MHD_HTTP_INTERNAL_SERVER_ERROR, "%s", file.getError().c_str());
 
    json_t* oChannels = json_object();
+   json_t* oErrors = json_array();
+   json_t* oProblems = json_array();
+   json_t* oPlugins = json_array();
+   size_t lineNo {0};
+
+   for (const auto& e : file.getSyntaxErrors())
+   {
+      json_t* oText = json_string(e.text.c_str());       // null if not UTF-8
+
+      json_array_append_new(oErrors, json_pack("{s:I, s:o}", "line", (json_int_t)e.line,
+                                               "text", oText ? oText : json_string("(keine UTF-8 Zeichen)")));
+   }
 
    for (const auto& line : file.getLines())
    {
+      std::string problem = file.getProblem(line);
+      lineNo++;
+
+      if (!problem.empty())
+      {
+         json_t* oIds = json_array();
+
+         for (const auto& id : line.channels)
+            json_array_append_new(oIds, json_string(id.c_str()));
+
+         json_array_append_new(oProblems, json_pack("{s:I, s:s, s:o}", "line", (json_int_t)lineNo, "text", problem.c_str(), "channels", oIds));
+      }
+
       for (const auto& id : line.channels)
       {
          json_t*& oSources = channels[id];
@@ -1405,7 +1432,12 @@ int cEpgHttpd::doChannelMap(MHD_Connection* tcp, json_t* obj)
          size_t end = name.find(".so");
 
          if (name.compare(0, prefix.length(), prefix) == 0 && end != std::string::npos && end > prefix.length())
-            sources.insert(name.substr(prefix.length(), end - prefix.length()));
+         {
+            std::string plugin = name.substr(prefix.length(), end - prefix.length());
+
+            sources.insert(plugin);
+            json_array_append_new(oPlugins, json_string(plugin.c_str()));
+         }
       }
 
       closedir(dir);
@@ -1434,6 +1466,9 @@ int cEpgHttpd::doChannelMap(MHD_Connection* tcp, json_t* obj)
    json_object_set_new(obj, "stamp", json_string(file.getStamp().c_str()));
    json_object_set_new(obj, "sources", oNames);
    json_object_set_new(obj, "channels", oChannels);
+   json_object_set_new(obj, "plugins", oPlugins);
+   json_object_set_new(obj, "errors", oErrors);
+   json_object_set_new(obj, "problems", oProblems);
 
    return MHD_HTTP_OK;
 }

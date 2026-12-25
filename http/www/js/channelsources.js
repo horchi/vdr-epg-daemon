@@ -10,6 +10,55 @@ import tr from '../lang/de.js';
 const DVB = 'vdr';
 const MAX_HITS = 50;
 
+// contradictions in the sources of a channel, they can't be saved this way -> list of messages
+
+export function checkSources(sources) {
+   const external = sources.filter((s) => s.source !== DVB);
+   const leading = external.filter((s) => s.merge === 1).length;
+   const res = [];
+
+   if (new Set(sources.map((s) => s.source)).size !== sources.length)
+      res.push('Jede Quelle kann nur einmal zugeordnet werden');
+
+   for (const s of external) {
+      if (!s.extid)
+         res.push(s.source + ': Die ID des Kanals beim Anbieter fehlt');
+      else if (!/^[\w.-]+$/.test(s.extid) || /^0+$/.test(s.extid))
+         res.push(s.source + ': Die ID „' + s.extid + '“ ist ungültig (Buchstaben, Ziffern, . _ -, nicht 0)');
+   }
+
+   if (leading > 1)
+      res.push('Nur eine Quelle kann führend sein (Merge 1)');
+
+   // the mergeepg procedure would exchange the pictures between the donors
+
+   if (external.filter((s) => s.merge === 3).length > 1)
+      res.push('Nur eine Quelle kann die Bilder liefern (Merge 3), weitere bitte als Fallback (Merge 2)');
+
+   if (!leading && external.some((s) => s.merge > 1))
+      res.push('Eine der Quellen muss führend sein (Merge 1)');
+
+   return res;
+}
+
+// all what looks wrong, additionally the hints which don't prevent saving
+// map: data/channelmap
+
+export function sourceProblems(sources, map) {
+   const res = checkSources(sources);
+
+   for (const s of sources.filter((q) => q.source !== DVB)) {
+      const list = map.providers?.[s.source];
+
+      if (map.plugins?.length && !map.plugins.includes(s.source))
+         res.push(s.source + ': Für diese Quelle ist kein Plugin installiert');
+      else if (list && Object.keys(list).length && s.extid && !/^0+$/.test(s.extid) && !list[s.extid])
+         res.push(s.source + ': Die ID „' + s.extid + '“ steht nicht in der Kanalliste des Anbieters');
+   }
+
+   return res;
+}
+
 // channel: { id, name, sources: [{ source, extid, merge, vps }] }, available: names of all known sources
 // providers: channels of the providers as far as known, { <source>: { <extid>: <name> } }
 
@@ -117,30 +166,6 @@ export function sourcesDialog({ channel, available, providers = {}, onApply }) {
       });
    }
 
-   function check(sources) {
-      const external = sources.filter((s) => s.source !== DVB);
-      const leading = external.filter((s) => s.merge === 1).length;
-
-      if (new Set(sources.map((s) => s.source)).size !== sources.length)
-         return 'Jede Quelle kann nur einmal zugeordnet werden';
-
-      if (external.some((s) => !/^[\w.-]+$/.test(s.extid) || /^0+$/.test(s.extid)))
-         return 'Bitte für jede Quelle die ID des Kanals beim Anbieter eingeben (Buchstaben, Ziffern, . _ -)';
-
-      if (leading > 1)
-         return 'Nur eine Quelle kann führend sein (Merge 1)';
-
-      // the mergeepg procedure would exchange the pictures between the donors
-
-      if (external.filter((s) => s.merge === 3).length > 1)
-         return 'Nur eine Quelle kann die Bilder liefern (Merge 3), weitere bitte als Fallback (Merge 2)';
-
-      if (!leading && external.some((s) => s.merge > 1))
-         return 'Eine der Quellen muss führend sein (Merge 1)';
-
-      return null;
-   }
-
    channel.sources.forEach(addRow);
 
    dialog({
@@ -151,7 +176,7 @@ export function sourcesDialog({ channel, available, providers = {}, onApply }) {
          { text: tr.cancel },
          { text: tr.apply, primary: true, click: () => {
             const sources = read();
-            const error = check(sources);
+            const [error] = checkSources(sources);
 
             if (error) {
                toast(error, { error: true });

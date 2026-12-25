@@ -980,6 +980,10 @@ img { max-width: 100%; }
 .ch-item.ch-removed .ch-name { text-decoration: line-through; opacity: .5; }
 .ch-state { border: 1px solid var(--accent); color: var(--accent); }
 .ch-unmapped { border: 1px dashed var(--danger); color: var(--danger); }
+.ch-problem { border: 1px solid var(--danger); background: none; color: var(--danger); font-family: inherit; cursor: pointer; }
+.ch-regrouped.ch-errors { align-items: flex-start; border-color: var(--danger); }
+.ch-errors .icon { color: var(--danger); }
+.ch-errors ul { margin: 4px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
 .src-rows { display: grid; gap: 8px; }
 .src-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) auto auto; align-items: center; gap: 8px; }
 .src-hits { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; max-height: 210px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }

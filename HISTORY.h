@@ -4,8 +4,8 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.38"
-#define VERSION_DATE "24.12.2026"
+#define _VERSION     "1.4.39"
+#define VERSION_DATE "25.12.2026"
 #define DB_API       9
 
 #ifdef GIT_REV
@@ -16,6 +16,9 @@
 
 /*
  * ------------------------------------
+
+2026-12-25: version 1.4.39 (horchi)
+   - Added: webif, warning for channels with faulty EPG sources (channelmap.conf)
 
 2026-12-24: version 1.4.38 (horchi)
    - Added: webif, edit the EPG sources of the channels (channelmap.conf)

@@ -12,9 +12,12 @@ Erste Spalte 'Backend', Zweite Spalte 'Frontend'
  TODOs
 -----------------------------------
 
-++ WEBIF Seite zum bearbeiten der Aufnahmen (Name, Genre, Category, Serien-Titel, User-ScrapIDs)
+++ VPS
+
+++ WEBIF Dialog zum bearbeiten der Aufnahmen (Name, Genre, Category, Serien-Titel, User-ScrapIDs)
    Bearbeitung auch in Gruppen also mit einem Dialog für alle ausgewählten, für ganze Folgen einer Serie oder Staffel
     -> klären, wie man das zu den Aufzeichnungen auf der Platte ausrollt
+
 ++ Dialog zur Scrap-Zuordnung einer Aufnahme im WEBIF (Film/Serie/Episode suchen bzw. ID eingeben)
    epghttpd setzt SCRINFOMOVIEID/SCRINFOSERIESID/SCRINFOEPISODEID und SCRNEW = 1 in recordinglist, epgd scrapt neu
    -> ersetzt die scrapinfo Dateien (bisher nur über scraper2vdr eingelesen)

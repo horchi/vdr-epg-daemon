@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <fstream>
 #include <functional>
+#include <regex>
 #include <sstream>
 
 #include "lib/common.h"
@@ -64,6 +65,7 @@ std::string cChannelMapFile::getStamp() const
 
 //***************************************************************************
 // Load
+//  - fails on syntax errors, the other lines are available nevertheless
 //***************************************************************************
 
 int cChannelMapFile::load()
@@ -73,6 +75,7 @@ int cChannelMapFile::load()
    std::string text;
 
    lines.clear();
+   syntaxErrors.clear();
    error.clear();
 
    if (file.fail())
@@ -88,11 +91,17 @@ int cChannelMapFile::load()
 
       if (parse(line) != success)
       {
-         error = "Syntax error in '" + path + "' at line " + std::to_string(lines.size()+1);
-         return fail;
+         line.channels.clear();
+         syntaxErrors.push_back({ lines.size()+1, text });
       }
 
       lines.push_back(line);
+   }
+
+   if (!syntaxErrors.empty())
+   {
+      error = "Syntax error in '" + path + "' at line " + std::to_string(syntaxErrors[0].line);
+      return fail;
    }
 
    return success;
@@ -132,6 +141,43 @@ int cChannelMapFile::parse(Line& line) const
    line.source.vps = left.size() > 3 && strchr("1yY", left[3][0]);
 
    return success;
+}
+
+//***************************************************************************
+// Get Problem
+//***************************************************************************
+
+std::string cChannelMapFile::getProblem(const Line& line) const
+{
+   static const std::regex channelId("[A-Za-z][A-Za-z0-9.]*(-[0-9]+){3,4}");
+
+   if (line.channels.empty())
+      return "";
+
+   std::string left = line.text.substr(0, line.text.find('='));
+   removeChars(left, " \f\n\r\t\v");
+
+   std::vector<std::string> fields = split(left, ':');
+
+   if (left.find("::") != std::string::npos || left.front() == ':' || left.back() == ':')
+      return "Leeres Feld in '" + left + "'";
+
+   if (fields.size() > 4)
+      return "Zu viele Felder in '" + left + "'";
+
+   if (fields.size() > 2 && (fields[2].length() != 1 || !strchr("0123", fields[2][0])))
+      return "Ungültiger Merge-Wert '" + fields[2] + "', erlaubt sind 0 bis 3";
+
+   if (fields.size() > 3 && (fields[3].length() != 1 || !strchr("01yYnN", fields[3][0])))
+      return "Ungültiger VPS-Wert '" + fields[3] + "', erlaubt sind 0, 1, y und n";
+
+   for (const auto& channel : line.channels)
+   {
+      if (!std::regex_match(channel, channelId))
+         return "Ungültige Kanal-ID '" + channel + "'";
+   }
+
+   return "";
 }
 
 //***************************************************************************

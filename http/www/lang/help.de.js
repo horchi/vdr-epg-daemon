@@ -358,6 +358,9 @@ export const sections = [
                    oder ID, die besten Treffer für den Kanal stehen oben. Kanäle ohne Zuordnung sind markiert, <i>Ohne EPG-Quelle</i> zeigt nur diese. Beim Speichern
                    werden nur die betroffenen Zeilen der <code>channelmap.conf</code> geändert, die vorherige Fassung bleibt als
                    <code>channelmap.conf.bak</code> erhalten. Der epgd lädt die Sendungen der geänderten Quellen danach neu.</li>
+               <li><b>Fehler</b>: So markierte Kanäle haben eine fehlerhafte Zuordnung, z.B. eine ungültige oder dem Anbieter unbekannte ID,
+                   einen falschen Merge-Wert oder eine Quelle ohne Plugin. Ein Klick darauf zeigt die Ursache, <i>Fehlerhaft</i> zeigt nur
+                   diese Kanäle. Syntaxfehler der <code>channelmap.conf</code> stehen mit Zeilennummer über der Liste.</li>
                <li>Wird ein Kanal aus der Liste entfernt, werden seine Zeilen in der <code>channelmap.conf</code> mit
                    <code>//-</code> auskommentiert und bei seiner Rückkehr wieder aktiviert. Bei Kanälen unter <i>Nicht in der
                    Kanalliste</i> geht das über das Papierkorb-Symbol.</li>

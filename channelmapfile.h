@@ -40,6 +40,12 @@ class cChannelMapFile
          std::vector<std::string> channels;  // empty for comments and blank lines
       };
 
+      struct SyntaxError
+      {
+         size_t line;                        // 1 ... n
+         std::string text;
+      };
+
       explicit cChannelMapFile(const char* confDir);
 
       int load();
@@ -48,6 +54,8 @@ class cChannelMapFile
       const std::vector<Line>& getLines() const     { return lines; }
       const std::string& getPath() const            { return path; }
       const std::string& getError() const           { return error; }
+      const std::vector<SyntaxError>& getSyntaxErrors() const { return syntaxErrors; }
+      std::string getProblem(const Line& line) const;   // wrong values which don't break the syntax, empty if ok
       std::string getStamp() const;               // changes with the content of the file
 
       std::vector<Source> getSources(const std::string& channel) const;
@@ -77,6 +85,7 @@ class cChannelMapFile
       std::string error;
       std::string content;
       std::vector<Line> lines;
+      std::vector<SyntaxError> syntaxErrors;
 };
 
 #endif // __CHANNELMAPFILE_H

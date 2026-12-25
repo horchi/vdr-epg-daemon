@@ -9,7 +9,7 @@ import { field, checkbox, select } from '../forms.js';
 import { loadChannels } from '../data.js';
 import { logoButton, sourceBadges } from '../channelrow.js';
 import { channelpediaDialog, mergeData } from '../channelpedia.js';
-import { sourcesDialog } from '../channelsources.js';
+import { sourcesDialog, sourceProblems } from '../channelsources.js';
 import { helpLink } from './help.js';
 import tr from '../../lang/de.js';
 
@@ -81,7 +81,8 @@ export function mergeOrder(entries, order) {
 }
 
 // ---------------------------------------------------------------------------
-// map: EPG sources of the channels by the channelmap.conf (data/channelmap), null if not available
+// map: EPG sources of the channels by the channelmap.conf (data/channelmap), null if not available,
+//   read only if it has syntax errors (map.errors)
 
 export function channelListTab($body, list, map, reload) {
    const trc = tr.pages.editChannels;
@@ -93,13 +94,15 @@ export function channelListTab($body, list, map, reload) {
 
    const fresh = !list.version && list.stamp !== takenStamp;
    const entries = fresh ? mergeOrder(list.entries, state.channelOrder) : list.entries;
+   const syntaxErrors = map?.errors || [];
+   const editable = !!map && !syntaxErrors.length;
    const mapChanges = new Map();                  // channel id -> changed EPG sources
    let items = entries.map((e) => e.type === 'G' ? { type: 'G', name: e.name || '', number: e.number || 0 } : channelItem(e.id, e.name, e.data));
    const listed = new Set(items.map((i) => i.id));
 
    // channels which are only part of the channelmap - the epgd removes the ones without a source with a delay
 
-   let others = state.channelOrder.filter((id) => !listed.has(id) && (!map || map.channels[id])).map((id) => channelItem(id));
+   let others = state.channelOrder.filter((id) => !listed.has(id) && (!editable || map.channels[id])).map((id) => channelItem(id));
    let unreleased = list.stamp > list.version;
    let dirty = false;
    const $save = saveButton(save).addClass('ch-save');
@@ -108,6 +111,8 @@ export function channelListTab($body, list, map, reload) {
    const $count = $('<span class="dim">');
    const $unmapped = button('alert', 'Ohne EPG-Quelle', () => { $unmapped.toggleClass('active'); renderList(); })
       .attr('title', 'Nur Kanäle ohne Zuordnung zu einer EPG-Quelle zeigen').toggle(!!map);
+   const $faulty = button('alert', 'Fehlerhaft', () => { $faulty.toggleClass('active'); renderList(); })
+      .attr('title', 'Nur Kanäle mit fehlerhafter Zuordnung der EPG-Quellen zeigen').hide();
    const $list = $('<ol class="ch-list ch-central">');
    const $others = $('<ol class="ch-list no-sort">');
 
@@ -116,8 +121,9 @@ export function channelListTab($body, list, map, reload) {
       unreleased ? $('<p class="ch-regrouped">').append(icon('info'),
          $('<span>').text(fresh ? 'Das ist deine bisherige Kanalliste, ergänzt um die übrigen Kanäle des VDR. Kanäle lassen sich jetzt auch in andere Gruppen verschieben. An die VDRs geht die Liste erst nach dem Speichern.'
             : 'Diese Liste ist noch nicht gespeichert, die VDRs übernehmen sie erst nach dem Speichern.')) : null,
+      fileErrors(),
       stickyBar($('<div class="toolbar">').append($filter, $count, $('<div class="seg seg-wrap">').append(
-         $unmapped,
+         $unmapped, $faulty,
          button('plus', 'Neue Gruppe', () => groupDialog()),
          button('check', 'Alle sichtbar', () => setVisible(true)),
          button('close', 'Alle ausblenden', () => setVisible(false)),
@@ -161,12 +167,58 @@ export function channelListTab($body, list, map, reload) {
 
    const isUnmapped = (i) => !!map && !i.removed && !i.sources.length;
 
+   // what is wrong with the EPG sources of a channel -> list of messages
+
+   function problemsOf(i) {
+      if (!map || i.removed)
+         return [];
+
+      const res = sourceProblems(i.sources, map);
+
+      // problems of the lines in the file, solved if the sources are changed here
+
+      if (!mapChanges.has(i.id)) {
+         (map.problems || []).filter((p) => p.channels.includes(i.id)).forEach((p) => res.push('Zeile ' + p.line + ': ' + p.text));
+         syntaxErrors.filter((e) => e.text.split('/')[0].split(/[\s=,]+/).includes(i.id)).forEach((e) => res.push('Zeile ' + e.line + ': Syntaxfehler, ' + e.text.trim()));
+      }
+
+      return res;
+   }
+
+   // syntax errors and the problems of channels which are not part of the page
+
+   function fileErrors() {
+      const shown = new Set([...items, ...others].map((i) => i.id));
+      const rest = (map?.problems || []).filter((p) => !p.channels.some((id) => shown.has(id)));
+
+      if (!syntaxErrors.length && !rest.length)
+         return null;
+
+      return $('<div class="ch-regrouped ch-errors">').append(icon('alert'), $('<div>').append(
+         $('<div>').text(syntaxErrors.length ? 'Die channelmap.conf hat Syntaxfehler. Der epgd übernimmt sie nicht und die EPG-Quellen lassen sich hier nicht bearbeiten, bis die Datei korrigiert ist:'
+            : 'Fehlerhafte Zeilen in der channelmap.conf:'),
+         $('<ul>').append(syntaxErrors.map((e) => $('<li>').append('Zeile ' + e.line + ': ', $('<code>').text(e.text.trim()))),
+            rest.map((p) => $('<li>').text('Zeile ' + p.line + ': ' + p.text)))));
+   }
+
+   function problemBadge(i) {
+      const list = problemsOf(i);
+
+      return list.length ? $('<button type="button" class="badge ch-problem">').attr('title', list.join('\n')).append(icon('alert'), $('<span>').text('Fehler'))
+         .on('click', () => dialog({
+            title: 'EPG-Quellen: ' + (i.name || i.id),
+            content: $('<ul>').append(list.map((t) => $('<li>').text(t))),
+            buttons: [{ text: tr.close }]
+         })) : null;
+   }
+
    // filtered items with the group they belong to, matching the group name shows the whole group
 
    function filtered() {
       const f = $filter.val().toLowerCase().trim();
       const unmapped = $unmapped.hasClass('active');
-      const match = (i, group) => (!unmapped || isUnmapped(i)) && (!f || [i.name, i.id, group?.name || ''].some((t) => t.toLowerCase().includes(f)));
+      const faulty = $faulty.hasClass('active');
+      const match = (i, group) => (!unmapped || isUnmapped(i)) && (!faulty || problemsOf(i).length > 0) && (!f || [i.name, i.id, group?.name || ''].some((t) => t.toLowerCase().includes(f)));
       const res = [];
       let group = null;
 
@@ -175,7 +227,7 @@ export function channelListTab($body, list, map, reload) {
          else if (match(i, group)) res.push({ i, group });
       }
 
-      return { all: !f && !unmapped, res, others: others.filter((i) => match(i)) };
+      return { all: !f && !unmapped && !faulty, res, others: others.filter((i) => match(i)) };
    }
 
    function setVisible(on) {
@@ -189,6 +241,13 @@ export function channelListTab($body, list, map, reload) {
    // list
 
    function renderList() {
+      const faulty = [...items, ...others].filter((i) => i.type === 'C' && problemsOf(i).length).length;
+
+      $faulty.toggle(faulty > 0).children('span').text('Fehlerhaft (' + faulty + ')');
+
+      if (!faulty)
+         $faulty.removeClass('active');         // the last one is solved
+
       const { all, res, others: rest } = filtered();
       const no = numbers();
       const total = items.filter((i) => i.type === 'C' && !i.removed).length;
@@ -216,7 +275,7 @@ export function channelListTab($body, list, map, reload) {
       if (rest.length)
          $others.append($('<li class="ch-group-head">').append($('<span>').text('Nicht in der Kanalliste'),
             $('<span class="dim">').text(rest.length + ' – nur aus der channelmap, wird nicht verteilt'),
-            map ? $('<span class="ch-group-btns">').append(iconButton('trash', 'EPG-Quellen aller angezeigten Kanäle auskommentieren').addClass('btn-flat')
+            editable ? $('<span class="ch-group-btns">').append(iconButton('trash', 'EPG-Quellen aller angezeigten Kanäle auskommentieren').addClass('btn-flat')
                .on('click', () => disableSources(rest, true))) : null), rest.map((i) => channelRow(i, 0, false)));
    }
 
@@ -259,10 +318,11 @@ export function channelListTab($body, list, map, reload) {
             i.name ? $('<span>').text(i.name) : $('<span class="dim">').text('(kein Name)')),
          $('<span class="ch-id dim">').text(i.id),
          $('<span class="ch-tail">').append(i.state ? $('<span class="badge ch-state">').text(i.state) : null,
+            problemBadge(i),
             isUnmapped(i) ? $('<span class="badge ch-unmapped">').attr('title', 'Der Kanal ist keiner EPG-Quelle zugeordnet').text('ohne EPG-Quelle') : sourceBadges(i.sources),
-            map && !i.removed ? iconButton('edit', 'EPG-Quellen bearbeiten').addClass('btn-flat').on('click', () => editSources(i)) : null,
+            editable && !i.removed ? iconButton('edit', 'EPG-Quellen bearbeiten').addClass('btn-flat').on('click', () => editSources(i)) : null,
             i.removed ? $('<span class="badge">').text(listed ? 'wird entfernt' : 'wird auskommentiert') : null,
-            !listed && map ? iconButton(i.removed ? 'repeat' : 'trash', i.removed ? 'Doch nicht auskommentieren' : 'EPG-Quellen des Kanals auskommentieren')
+            !listed && editable ? iconButton(i.removed ? 'repeat' : 'trash', i.removed ? 'Doch nicht auskommentieren' : 'EPG-Quellen des Kanals auskommentieren')
                .addClass('btn-flat').on('click', () => disableSources([i], !i.removed)) : null,
             listed ? iconButton(i.removed ? 'repeat' : 'trash', i.state === 'neu' ? 'Doch nicht übernehmen' : i.removed ? 'Doch nicht entfernen' : 'Aus der Kanalliste entfernen')
                .addClass('btn-flat').on('click', () => {
