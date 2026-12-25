@@ -1120,6 +1120,11 @@ int cEpgHttpd::doChannels(MHD_Connection* tcp, json_t* obj)
       if (isEmpty(json_string_value(json_object_get(oChanData, "group"))) && !isEmpty(mapDb->getStrValue("CHANNELGROUP")))
          json_object_set_new(oChanData, "group", json_string(mapDb->getStrValue("CHANNELGROUP")));
 
+      // VPS is the default for new timers if enabled for at least one source
+
+      if (mapDb->getIntValue("VPS"))
+         json_object_set_new(oChanData, "vps", json_true());
+
       json_t* oSource = json_object();
 
       addFieldToJson(oSource, mapDb, "ExternalId");

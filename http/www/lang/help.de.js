@@ -292,6 +292,22 @@ export const sections = [
             </ul>
             <p><b>Verzeichnis</b> wird dem ermittelten Namen vorangestellt – vorhandene Ordner werden vorgeschlagen, neue entstehen automatisch.</p>
             <p><b>VDR</b>: ein bestimmter VDR oder <i>Auto</i> – dann wird ein gerade freier VDR beauftragt.</p>
+         </div>
+         <div id="h_sTVps">
+            <h5>VPS</h5>
+            <p>Mit VPS folgt die Aufnahme dem tatsächlichen Beginn und Ende der Sendung, auch wenn sie sich verschiebt.
+            Der Timer startet zur VPS-Zeit, Vor- und Nachlauf des VDR entfallen.</p>
+            <ul>
+               <li><b>Voraussetzung</b>: Der Sender strahlt die VPS-Zeit <i>und</i> den Status der laufenden Sendung aus, und auf dem
+                   aufnehmenden VDR läuft epg2vdr ab 1.2.33. Fehlt der Status, startet die Aufnahme <b>nicht</b> – neue Sender daher
+                   zuerst mit einem zusätzlichen normalen Timer prüfen.</li>
+               <li><b>Noch keine VPS-Zeit</b>: Sie kommt aus dem DVB-EPG und liegt meist erst einige Tage vorher vor. Bis dahin ist es ein
+                   normaler Timer mit Vor- und Nachlauf, der automatisch umgestellt wird (nicht bei Wiederholungstimern).</li>
+               <li><b>Vorgabe je Kanal</b>: VPS lässt sich unter <i>Einstellungen → Kanäle</i> bei den EPG-Quellen eines Kanals einschalten,
+                   der Haken bei einer der Quellen genügt. Suchtimer legen Timer auf diesem Kanal dann immer mit VPS an, auch wenn es beim
+                   Suchtimer nicht gesetzt ist. Bei neuen Timern aus dem EPG ist VPS vorausgewählt und lässt sich abwählen.
+                   Bestehende Timer bleiben unverändert.</li>
+            </ul>
          </div>`
    },
    {
@@ -358,6 +374,7 @@ export const sections = [
                    oder ID, die besten Treffer für den Kanal stehen oben. Kanäle ohne Zuordnung sind markiert, <i>Ohne EPG-Quelle</i> zeigt nur diese. Beim Speichern
                    werden nur die betroffenen Zeilen der <code>channelmap.conf</code> geändert, die vorherige Fassung bleibt als
                    <code>channelmap.conf.bak</code> erhalten. Der epgd lädt die Sendungen der geänderten Quellen danach neu.</li>
+               <li><b>VPS</b> (bei den EPG-Quellen): Vorgabe für neue Timer des Kanals, siehe <a href="#help?t=sTVps">VPS</a>.</li>
                <li><b>Fehler</b>: So markierte Kanäle haben eine fehlerhafte Zuordnung, z.B. eine ungültige oder dem Anbieter unbekannte ID,
                    einen falschen Merge-Wert oder eine Quelle ohne Plugin. Ein Klick darauf zeigt die Ursache, <i>Fehlerhaft</i> zeigt nur
                    diese Kanäle. Syntaxfehler der <code>channelmap.conf</code> stehen mit Zeilennummer über der Liste.</li>

@@ -5,6 +5,7 @@ import { iconButton, icon } from './icons.js';
 import { checkbox, select } from './forms.js';
 import { mergeRoles } from './channelrow.js';
 import { rankChannels, actualName } from './channelmatch.js';
+import { helpButton } from './pages/help.js';
 import tr from '../lang/de.js';
 
 const DVB = 'vdr';
@@ -88,6 +89,7 @@ export function sourcesDialog({ channel, available, providers = {}, onApply }) {
       const $name = $('<div class="src-prov dim small">');
       const $merge = select(Object.entries(mergeRoles).map(([value, label]) => ({ value, label: value + ' – ' + label })), s.merge).addClass('src-merge').attr('title', 'Merge');
       const vps = checkbox('VPS', s.vps, 'src-vps');
+      vps.$el.attr('title', 'Neue Timer des Kanals nutzen VPS (Suchtimer immer, bei manuellen Timern vorausgewählt)').append(helpButton('sTVps'));
 
       // the DVB stream has neither an ID nor a role
 

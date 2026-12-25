@@ -4,7 +4,7 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.39"
+#define _VERSION     "1.4.40"
 #define VERSION_DATE "25.12.2026"
 #define DB_API       9
 
@@ -16,6 +16,9 @@
 
 /*
  * ------------------------------------
+
+2026-12-25: version 1.4.40 (horchi)
+   - Added: VPS per channel (channelmap.conf), default for new timers (needs epg2vdr >= 1.2.33)
 
 2026-12-25: version 1.4.39 (horchi)
    - Added: webif, warning for channels with faulty EPG sources (channelmap.conf)

@@ -19,6 +19,7 @@ conjunction with this software is allowed.
 
 - [Description](#description)
 - [EPG Merge](#epg-merge)
+- [VPS](#vps)
 - [Get the source from git](#get-the-source-from-git)
 - [Requirements](#requirements)
 - [MariaDB Setup](#mariadb-setup)
@@ -73,6 +74,36 @@ xyz:373:3 = S19.2E-1-1019-10301   // fall-back + picture donor
 ```
 
 > **Notice:** changing the merge value of a line removes and reloads the events of this provider for the channel.
+
+## VPS
+
+Timers can be controlled by VPS, the recording then follows the actual start and end of the broadcast. This needs
+epg2vdr >= 1.2.33 on each VDR which records, and a station which transmits the VPS time **and** the running status.
+
+- The VPS time is taken from the DVB event, therefore it is available only for DVB and merged events.
+- VPS is set per timer or per search timer.
+- A timer whose event has no VPS time yet (e.g. not merged up to now) is a normal timer with the margins of the VDR.
+  epg2vdr switches it to VPS as soon as the VPS time is available. Repeating timers are not switched.
+- With VPS the timer starts at the VPS time, the margins of the VDR are not used.
+
+VPS can be enabled per channel by the `<vps>` value of the `channelmap.conf`, or in the web interface at the EPG sources
+of the channel. It is sufficient to set it for one source of the channel:
+
+```
+tvm:1:1:1 = S19.2E-1-1019-10301   // merge 1, VPS on
+```
+
+| new timer | behavior if VPS is enabled for the channel |
+|-----------|--------------------------------------------|
+| by a search timer | always with VPS, even if it's not set for the search timer |
+| web interface, by an event | VPS is preselected, the selection in the dialog counts |
+| OSD menu of epg2vdr | created with VPS, can be switched off by editing the timer |
+
+Existing timers, switch timers and timers without an event are not affected.
+
+> **Notice:** if a station transmits VPS times but no (or a wrong) running status, a VPS timer does **not** record.
+> Check it before you enable VPS for a channel, epg2vdr logs the changes of the running status for events with a timer
+> (`VPS, running status of event ... changed from 0 to 4`, 4 = running).
 
 ## Get the source from git
 

@@ -244,7 +244,8 @@ function recordingOptions(t, defaults) {
          $('<div class="row">').append(field(trt.namingMode, $('<div class="row row-tight">').append($mode, helpButton('sTNameMode'))), t.file ? field(trt.file, $('<span class="dim field-value">').text(t.file)) : null),
          $tplField,
          field(trt.folder, $folder),
-         $('<div class="row">').append(field(trt.prio, $prio), field(trt.lifetime, $life), vps.$el)),
+         $('<div class="row">').append(field(trt.prio, $prio), field(trt.lifetime, $life),
+            $('<div class="row row-tight">').append(vps.$el, helpButton('sTVps')))),
       get(data) {
          data.namingmode = parseInt($mode.val(), 10);
          data.template = $tpl.val();
@@ -338,7 +339,11 @@ export async function openTimerDialog(t = {}) {
    const $wakeup = $('<input type="number" class="input input-num" min="0" max="999" placeholder="48">').val(t.wakeuphours ?? '');
    const $wakeupField = field('Wecken (Std. vorher)', $('<div class="row row-tight">').append($wakeup, helpButton('sTWakeup')));
    const isSerie = t.category === 'Serie';
-   const rec = recordingOptions(t, {
+
+   // preselect VPS for new event timers if enabled for the channel (channelmap)
+
+   const vps = isEvent && !t.id ? !!state.channels[t.channelid]?.vps : t.vps;
+   const rec = recordingOptions({ ...t, vps }, {
       mode: isSerie ? p.namingModeSerie : p.namingModeMovie,
       template: isSerie ? p.namingModeSerieTemplate : p.namingModeMovieTemplate
    });
