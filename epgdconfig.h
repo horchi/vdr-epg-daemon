@@ -7,7 +7,11 @@
 
 #pragma once
 
+#include <string>
+
 #include "lib/config.h"
+
+class cParameters;
 
 //***************************************************************************
 // Config
@@ -19,14 +23,16 @@ struct cEpgdConfig : public cEpgConfig
 
       cEpgdConfig();
 
+      void loadParameters(cParameters* parameters, bool import);
+      static bool isParameter(const char* name);
+
       int checkInitial {yes};
-      int updatetime {6};
+      int updatetime {12};
       int days {8};
-      int upddays {2};
+      int upddays {4};
       int storeXmlToFs {no};
 
       int maximagesperevent {1};
-      int epgImageSize {2};
 
       int seriesEnabled {yes};
       char seriesUrl[500+TB] {};
@@ -41,7 +47,7 @@ struct cEpgdConfig : public cEpgConfig
       char epgViewWeb[100+TB] {};
       char theTvDBView[100+TB] {};
 
-      int updateThreshold {200};
+      int updateThreshold {500};
       int maintanance {no};
       int httpPort {9999};
       char httpDevice[20+TB] {};
@@ -54,6 +60,7 @@ struct cEpgdConfig : public cEpgConfig
       char scrapMovieDbApiKey[100+TB] {};
       int scrapEpg {yes};
       int scrapRecordings {yes};
+      bool netDeviceSet {false};           // set by the epgd.conf
 };
 
 extern cEpgdConfig EpgdConfig;

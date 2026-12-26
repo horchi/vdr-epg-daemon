@@ -343,6 +343,8 @@ where
 drop temporary table if exists imgdonor;
 /*
 * update useevents
+*   shorttext: ignored if it only repeats the title, fallback to the one of the
+*   DVB event - not for compshorttext, which is used to detect repeats
 */
 insert into
  useevents( cnt_source, cnt_channelid, cnt_eventid, cnt_masterid, cnt_useid, sub_source, sub_eventid, all_updsp, cnt_updflg, cnt_delflg, cnt_fileref, cnt_tableid, cnt_version, sub_title, sub_shorttext, sub_comptitle, sub_compshorttext, sub_genre, sub_country, sub_year, cnt_starttime, cnt_duration, cnt_parentalrating, cnt_vps, cnt_contents, sub_category, sub_shortdescription, sub_shortreview, sub_tipp, sub_rating, sub_numrating, sub_txtrating, sub_topic, sub_longdescription, sub_complongdescription, cnt_longdescription, sub_moderator, sub_guest, sub_actor, sub_producer, sub_other, sub_director, sub_commentator, sub_screenplay, sub_camera, sub_music, sub_audio, sub_flags, sub_imagecount, sub_scrseriesid, sub_scrseriesepisode, sub_scrmovieid, sub_scrsp, sub_episodecompname, sub_episodecompshortname, sub_episodecomppartname, epi_episodename, epi_shortname, epi_partname, epi_lang, epi_extracol1, epi_extracol2, epi_extracol3, epi_season, epi_part, epi_parts, epi_number )
@@ -361,9 +363,10 @@ select
  cnt.tableid,
  cnt.version,
  sub.title,
- sub.shorttext,
+ IFNULL(case when sub.compshorttext = sub.comptitle then Null else sub.shorttext end,
+        case when cnt.compshorttext = sub.comptitle then Null else cnt.shorttext end),
  sub.comptitle,
- sub.compshorttext,
+ case when sub.compshorttext = sub.comptitle then Null else sub.compshorttext end,
  sub.genre,
  sub.country,
  sub.year,
@@ -433,9 +436,10 @@ ON DUPLICATE KEY UPDATE
  cnt_tableid = cnt.tableid,
  cnt_version = cnt.version,
  sub_title = sub.title,
- sub_shorttext = sub.shorttext,
+ sub_shorttext = IFNULL(case when sub.compshorttext = sub.comptitle then Null else sub.shorttext end,
+        case when cnt.compshorttext = sub.comptitle then Null else cnt.shorttext end),
  sub_comptitle = sub.comptitle,
- sub_compshorttext = sub.compshorttext,
+ sub_compshorttext = case when sub.compshorttext = sub.comptitle then Null else sub.compshorttext end,
  sub_genre = sub.genre,
  sub_country = sub.country,
  sub_year = sub.year,

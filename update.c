@@ -274,7 +274,8 @@ int cEpgd::atConfigItem(const char* Name, const char* Value)
 
    free(plug);
 
-   // Parse setup parameters and store values.
+   // Parse setup parameters and store values. Most of them are only used to import them
+   //   once to the parameters, see cEpgdConfig::loadParameters()
 
    if      (!strcasecmp(Name, "DbHost"))             sstrcpy(EpgdConfig.dbHost, Value, sizeof(EpgdConfig.dbHost));
    else if (!strcasecmp(Name, "DbPort"))             EpgdConfig.dbPort = atoi(Value);
@@ -295,7 +296,6 @@ int cEpgd::atConfigItem(const char* Name, const char* Value)
 
    else if (!strcasecmp(Name, "GetEPGImages"))       EpgdConfig.getepgimages = atoi(Value);
    else if (!strcasecmp(Name, "MaxImagesPerEvent"))  EpgdConfig.maximagesperevent = atoi(Value);
-   else if (!strcasecmp(Name, "EpgImageSize"))       EpgdConfig.epgImageSize = atoi(Value);
 
    else if (!strcasecmp(Name, "SeriesUrl") || !strcasecmp(Name, "SeriesHost"))
    {
@@ -320,7 +320,12 @@ int cEpgd::atConfigItem(const char* Name, const char* Value)
    else if (!strcasecmp(Name, "ScrapRecordings"))    EpgdConfig.scrapRecordings = atoi(Value);
    else if (!strcasecmp(Name, "ScrapMovieDbApiKey")) sstrcpy(EpgdConfig.scrapMovieDbApiKey, Value, sizeof(EpgdConfig.scrapMovieDbApiKey));
 
-   else if (!strcasecmp(Name, "NetDevice"))          sstrcpy(EpgdConfig.netDevice, Value, sizeof(EpgdConfig.netDevice));
+   else if (!strcasecmp(Name, "NetDevice"))
+   {
+      sstrcpy(EpgdConfig.netDevice, Value, sizeof(EpgdConfig.netDevice));
+      EpgdConfig.netDeviceSet = !isEmpty(Value);
+   }
+
    else if (!strcasecmp(Name, "HttpDevice"))         sstrcpy(EpgdConfig.httpDevice, Value, sizeof(EpgdConfig.httpDevice));
    else if (!strcasecmp(Name, "HttpPort"))           EpgdConfig.httpPort = atoi(Value);
    else if (!strcasecmp(Name, "HttpTls"))            EpgdConfig.httpUseTls = atoi(Value);
@@ -391,6 +396,7 @@ int cEpgd::checkDbDdl()
 //***************************************************************************
 
 cDbFieldDef changeCountDef("CHG_COUNT", "count(1)", cDBS::ffUInt, 0, cDBS::ftData);
+cDbFieldDef mergedImageCountDef("IMG_COUNT", "count(distinct r.lfn)", cDBS::ffUInt, 0, cDBS::ftData);
 cDbFieldDef maxLvDistanceDef("LV_DISTANCE", "", cDBS::ffUInt, 0, cDBS::ftData);
 
 int cEpgd::initDb()
@@ -514,6 +520,7 @@ int cEpgd::initDb()
        return status;
 
    loadCachePath();       // needed by the initDb() of the plugins
+   EpgdConfig.loadParameters(this, true);
 
    // ------------------------------------
    // check if epglv/epglvr are installed
@@ -708,6 +715,39 @@ int cEpgd::initDb()
    countDvbChanges->bindCmp(0, "UpdSp", 0, ">", " and ");
 
    status += countDvbChanges->prepare();
+
+   //---------------------
+   // count the pictures of an event which are taken over from an still existing event
+   //   of another source (channelmap merge 3, see mergeepg.sql)
+   //
+   // select count(distinct r.lfn)
+   //   from imagerefs r, channelmap m, events d
+   //   where r.eventid = ? and r.source != ?
+   //     and m.channelid = ? and m.source = r.source and m.merge = 3
+   //     and d.channelid = m.channelid and d.source = r.source
+   //     and d.starttime between ? - 60 and ? + 60
+   //     and (d.duration+1) / (?+1) * 100 between 50 and 200
+   //     and ifnull(d.delflg, 'N') != 'Y' and d.imagecount > 0
+
+   mergedImageCount.setField(&mergedImageCountDef);
+
+   countMergedImages = new cDbStatement(eventsDb);
+
+   countMergedImages->build("select ");
+   countMergedImages->bind(&mergedImageCount, cDBS::bndOut);
+   countMergedImages->build(" from %s r, %s m, %s d where ",
+                            imageRefDb->TableName(), mapDb->TableName(), eventsDb->TableName());
+   countMergedImages->bindTextFree("r.eventid = ?", eventsDb->getValue("EVENTID"));
+   countMergedImages->bindTextFree(" and r.source != ?", eventsDb->getValue("SOURCE"));
+   countMergedImages->bindTextFree(" and m.channelid = ?", eventsDb->getValue("CHANNELID"));
+   countMergedImages->build(" and m.source = r.source and m.merge = 3");
+   countMergedImages->build(" and d.channelid = m.channelid and d.source = r.source");
+   countMergedImages->bindTextFree(" and d.starttime between ? - 60", eventsDb->getValue("STARTTIME"));
+   countMergedImages->bindTextFree(" and ? + 60", eventsDb->getValue("STARTTIME"));
+   countMergedImages->bindTextFree(" and (d.duration+1) / (? + 1) * 100 between 50 and 200", eventsDb->getValue("DURATION"));
+   countMergedImages->build(" and ifnull(d.delflg, 'N') != 'Y' and d.imagecount > 0");
+
+   status += countMergedImages->prepare();
 
    // --------------------
    // select max(updsp) from episodes
@@ -1101,6 +1141,7 @@ int cEpgd::exitDb()
    delete selectWebUsers;            selectWebUsers = nullptr;
    delete cleanupTimerActions;       cleanupTimerActions = nullptr;
    delete selectNotAssumedTimers;    selectNotAssumedTimers = nullptr;
+   delete countMergedImages;         countMergedImages = nullptr;
 
    delete procMergeEpg;              procMergeEpg = nullptr;
    delete procUser;                  procUser = nullptr;
@@ -1564,6 +1605,52 @@ int cEpgd::exitPluginDb()
 }
 
 //***************************************************************************
+// Calc Next Update
+//  - without 'updateAt' UpdateTime hours after now
+//  - else daily at this time and every UpdateTime hours after it
+//***************************************************************************
+
+time_t cEpgd::calcNextUpdate(time_t now)
+{
+   time_t interval = EpgdConfig.updatetime * tmeSecondsPerHour;
+
+   if (updateAtMinute == na)
+      return now + interval;
+
+   auto dailyAt = [&](int day)
+   {
+      struct tm tm {};
+
+      localtime_r(&now, &tm);
+      tm.tm_mday += day;
+      tm.tm_hour = updateAtMinute / 60;
+      tm.tm_min = updateAtMinute % 60;
+      tm.tm_sec = 0;
+      tm.tm_isdst = -1;
+
+      return mktime(&tm);
+   };
+
+   time_t last = dailyAt(0);
+   time_t next = dailyAt(1);
+
+   if (last > now)
+   {
+      next = last;
+      last = dailyAt(-1);
+   }
+
+   if (interval <= 0 || interval >= tmeSecondsPerDay)
+      return next;
+
+   // the runs in between, not less than one hour before the daily one
+
+   time_t between = last + ((now - last) / interval + 1) * interval;
+
+   return between <= next - tmeSecondsPerHour ? between : next;
+}
+
+//***************************************************************************
 // Schedule Auto Update
 //***************************************************************************
 
@@ -1572,7 +1659,7 @@ void cEpgd::scheduleAutoUpdate(int wait)
    if (wait)
       nextUpdateAt = time(0) + wait;
    else
-      nextUpdateAt = time(0) + EpgdConfig.updatetime * 60 * 60;
+      nextUpdateAt = calcNextUpdate(time(0));
 
    if ((nextUpdateAt-time(0))/60 < 1)
       tell(eloInfo, "Scheduled next update in %ld second(s)",
@@ -1602,6 +1689,7 @@ void cEpgd::loop()
 
    // on checkInitial run 10 seconds after start
 
+   loadUpdateAt();
    scheduleAutoUpdate(EpgdConfig.checkInitial ? 10 : 0);
 
    if (scrapAndExit)
@@ -1648,13 +1736,14 @@ void cEpgd::loop()
          if (!dbConnected())
             continue;
 
-         // eloquence, cache path or channelmap changed by the webif
+         // parameters or channelmap changed by the webif
 
          if (eloquenceTrigger)
          {
             eloquenceTrigger = false;
             loadEloquence();
             loadCachePath();
+            reloadSettings();
             reloadChannelmap();
          }
 
@@ -1916,6 +2005,63 @@ void cEpgd::loadCachePath()
 }
 
 //***************************************************************************
+// Load Update At
+//  - parameter 'updateAt' (hh:mm), time of the daily update
+//  - returns true if changed
+//***************************************************************************
+
+bool cEpgd::loadUpdateAt()
+{
+   char value[sizeMaxParameterValue+TB] {};
+   int hour {0};
+   int minute {0};
+   int at {na};
+
+   getParameter("epgd", "updateAt", value);
+
+   if (sscanf(value, "%d:%d", &hour, &minute) == 2)
+      at = hour * 60 + minute;
+
+   if (at == updateAtMinute)
+      return false;
+
+   updateAtMinute = at;
+   tell(eloInfo, "Info: Time of the daily update set to '%s'", value);
+
+   return true;
+}
+
+//***************************************************************************
+// Reload Settings
+//  - after a change by the web interface
+//***************************************************************************
+
+void cEpgd::reloadSettings()
+{
+   int updatetime = EpgdConfig.updatetime;
+   std::string apiKey = EpgdConfig.scrapMovieDbApiKey;
+
+   EpgdConfig.loadParameters(this, false);
+
+   bool reschedule = loadUpdateAt();
+
+   if (reschedule || updatetime != EpgdConfig.updatetime)
+      scheduleAutoUpdate();
+
+   // start, stop or restart (with the new key) the scrapers
+
+   bool needScrapers = EpgdConfig.scrapEpg || EpgdConfig.scrapRecordings;
+
+   if (needScrapers != (tvdbManager != nullptr) || apiKey != EpgdConfig.scrapMovieDbApiKey)
+   {
+      exitScrapers();
+
+      if (needScrapers && initScrapers() != success)
+         tell(eloWarning, "Warning: Init of the scrapers failed");
+   }
+}
+
+//***************************************************************************
 // Check Connection
 //***************************************************************************
 
@@ -1937,6 +2083,11 @@ int cEpgd::checkConnection()
 
       retry = 0;
       tell(eloWarning, "Connection established successfull!");
+
+      // settings not available up to now if the database was missing at start
+
+      if (loadUpdateAt() && nextUpdateAt > time(0) + tmeSecondsPerMinute)
+         scheduleAutoUpdate();
    }
 
    return success;
@@ -2218,6 +2369,19 @@ int cEpgd::storeImageRefs(tEventId evtId, const char* source, const char* images
    int lfn {0};
    char* imagesCsv = strdup(images);
    int count {0};
+
+   // keep the pictures taken over from another source (merge 3), else the event would refer to
+   //   a not yet loaded picture up to the end of the update. Changes are applied by mergeepg.
+
+   countMergedImages->execute();
+   int merged = mergedImageCount.getIntValue();
+   countMergedImages->freeResult();
+
+   if (merged > 0)
+   {
+      free(imagesCsv);
+      return merged;
+   }
 
    // #TODO limit here to EpgdConfig.maximagesperevent
 

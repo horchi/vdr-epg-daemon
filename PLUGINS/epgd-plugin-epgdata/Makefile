@@ -49,4 +49,4 @@ install-config:
 # dependencies
 #***************************************************************************
 
-epgdata.o : epgdata.c epgdata.h
+epgdata.o : epgdata.c epgdata.h $(EPGD_SRC)/epgd.h $(EPGD_SRC)/epgdconfig.h

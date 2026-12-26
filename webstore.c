@@ -1311,6 +1311,7 @@ int cEpgHttpd::storeParameters(json_t* jInData, json_t* response)
    int stored = 0;
    int failed = 0;
    int statusCode = MHD_HTTP_OK;
+   bool reloadSettings {false};
    json_t* oFails = json_array();
    json_t* parameters = json_object_get(jInData, "parameters");
 
@@ -1363,10 +1364,11 @@ int cEpgHttpd::storeParameters(json_t* jInData, json_t* response)
             {
                EpgdConfig.eloquence = Elo::stringToEloquence(value);
                tell(eloAlways, "Info: Eloquence set to '%s' => 0x%04x", value, EpgdConfig.eloquence);
-               triggerEpgd(SIGURG);
+               reloadSettings = true;
             }
-            else if (strcmp(owner, "epgd") == 0 && strcmp(name, "cachePath") == 0)
-               triggerEpgd(SIGURG);
+            else if (strcmp(owner, "epgd") == 0 && (strcmp(name, "cachePath") == 0 || strcmp(name, "updateAt") == 0
+                                                     || cEpgdConfig::isParameter(name)))
+               reloadSettings = true;
             else if (strcmp(owner, "epgd") == 0 && strcmp(name, "hlsPath") == 0)
                loadHlsPath();
          }
@@ -1376,6 +1378,12 @@ int cEpgHttpd::storeParameters(json_t* jInData, json_t* response)
             failed++;
          }
       }
+   }
+
+   if (reloadSettings)
+   {
+      EpgdConfig.loadParameters(this, false);
+      triggerEpgd(SIGURG);
    }
 
    // if at least one faild ..

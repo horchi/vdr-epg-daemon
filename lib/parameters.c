@@ -24,6 +24,29 @@ cParameters::Parameter cParameters::parameters[] =
    { "epgd",     "manualTimer2Done",               ptBool,    "1",                        "^[01]$",               no,    yes },
    { "epgd",     "timerJobFailedHistory",          ptNum,     "10",                       "^[0-9]{1,3}$",         no,    yes },
    { "epgd",     "messageHistory",                 ptNum,     "30",                       "^[0-9]{1,4}$",         no,    yes },
+   { "epgd",     "updateAt",                       ptAscii,   "",                         "^(([01]?[0-9]|2[0-3]):[0-5][0-9])?$", no, yes },
+   { "epgd",     "updateTime",                    ptNum,     "12",                      "^([1-9]|[1-9][0-9]|1[0-9]{2})$", no, yes },
+   { "epgd",     "checkInitial",                  ptBool,    "1",                       "^[01]$", no, yes },
+   { "epgd",     "daysInAdvance",                 ptNum,     "8",                       "^([1-9]|[12][0-9]|30)$", no, yes },
+   { "epgd",     "daysToUpdate",                  ptNum,     "4",                       "^([0-9]|[12][0-9]|30)$", no, yes },
+   { "epgd",     "xmlStoreToFs",                  ptBool,    "0",                       "^[01]$", no, yes },
+   { "epgd",     "updateThreshold",               ptNum,     "500",                     "^[1-9][0-9]{0,4}$", no, yes },
+
+   { "epgd",     "getEpgImages",                  ptBool,    "1",                       "^[01]$", no, yes },
+   { "epgd",     "maxImagesPerEvent",             ptNum,     "1",                       "^([1-9]|10)$", no, yes },
+
+   { "epgd",     "seriesEnabled",                 ptBool,    "1",                       "^[01]$", no, yes },
+   { "epgd",     "seriesUrl",                     ptAscii,   "www.eplists.de",          "^[A-Za-z0-9._-]{1,150}$", no, yes },
+   { "epgd",     "seriesPort",                    ptNum,     "2006",                    "^[1-9][0-9]{0,4}$", no, yes },
+   { "epgd",     "seriesMail",                    ptAscii,   "",                        "^[^ ]{0,150}$", no, yes },
+   { "epgd",     "seriesStoreToFs",               ptBool,    "0",                       "^[01]$", no, yes },
+
+   { "epgd",     "scrapEpg",                      ptBool,    "1",                       "^[01]$", no, yes },
+   { "epgd",     "scrapRecordings",               ptBool,    "1",                       "^[01]$", no, yes },
+   { "epgd",     "scrapMovieDbApiKey",            ptAscii,   "",                        "^[A-Za-z0-9]{0,100}$", no, yes },
+
+   { "epgd",     "netDevice",                     ptAscii,   "",                        "^[A-Za-z0-9_.:@-]{0,20}$", no, yes },
+
    { "epgd",     "recCompleteMinPct",              ptNum,     "98",                       "^([0-9]|[1-9][0-9]|100)$", no, yes },
    { "epgd",     "recCompleteMinPctVps",           ptNum,     "90",                       "^([0-9]|[1-9][0-9]|100)$", no, yes },
    { "epgd",     "recCheckLateManualTimer",        ptBool,    "1",                        "^[01]$",               no,    yes },
@@ -170,6 +193,22 @@ int cParameters::exitDb()
    delete selectParameters;  selectParameters = 0;
 
    return done;
+}
+
+//***************************************************************************
+// Has Parameter - already stored at the database?
+//***************************************************************************
+
+int cParameters::hasParameter(const char* owner, const char* name)
+{
+   parametersDb->clear();
+   parametersDb->setValue("OWNER", owner);
+   parametersDb->setValue("NAME", name);
+
+   int found = parametersDb->find();
+   parametersDb->reset();
+
+   return found;
 }
 
 //***************************************************************************

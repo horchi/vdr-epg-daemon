@@ -274,8 +274,38 @@ export default {
             maxListEntries: 'maximal Anzahl Einträge, die auf einmal vom Server geladen werden sollen, z.B. bei Suchen, Suchtimern usw.',
             system: {
                 label: "epgd Backend",
-                // titles of the epgd parameters, the order here is the display order
+                // cards of the settings page with their parameters in display order, all others are shown at the end
+                groups: [
+                    { label: "EPG-Update", params: ['updateAt', 'updateTime', 'checkInitial', 'daysInAdvance', 'daysToUpdate', 'updateThreshold', 'xmlStoreToFs', 'minEventTime', 'maxEventTime'] },
+                    { label: "Bilder zum EPG", params: ['getEpgImages', 'maxImagesPerEvent'] },
+                    { label: "Serien (eplists)", params: ['seriesEnabled', 'seriesUrl', 'seriesPort', 'seriesMail', 'seriesStoreToFs'] },
+                    { label: "Scraper (TheTVDB, TheMovieDB)", params: ['scrapEpg', 'scrapRecordings', 'scrapMovieDbApiKey'] },
+                    { label: "Timer und Aufnahmen", params: ['manualTimer2Done', 'timerJobFailedHistory', 'recCompleteMinPct', 'recCompleteMinPctVps', 'recCheckLateManualTimer'] },
+                    { label: "Kanallogos", params: ['logoPath', 'logoSuffix', 'logoById', 'logoUpperCase', 'logoShowName'] },
+                    { label: "Streaming im Browser", params: ['liveStreamUrl', 'streamEncoder', 'streamX264Preset', 'streamMaxHeight', 'hlsPath'] },
+                    { label: "Allgemein", params: ['messageHistory', 'mailScript', 'vdrStartScript', 'netDevice', 'cachePath', 'eloquence'] }
+                ],
+                others: "Sonstiges",
+                // titles of the epgd parameters
                 params: {
+                    updateAt: "Uhrzeit des täglichen EPG-Updates (leer = nur nach Abstand)",
+                    updateTime: "Abstand der EPG-Updates (Stunden)",
+                    checkInitial: "EPG-Update gleich nach dem Start des epgd",
+                    daysInAdvance: "EPG laden für die nächsten (Tage)",
+                    daysToUpdate: "Bereits geladene Tage erneut prüfen (Tage, nur epgdata)",
+                    xmlStoreToFs: "Geladene XML-Daten als Dateien im Cache-Verzeichnis ablegen (tvm, epgdata)",
+                    updateThreshold: "EPG abgleichen ab so vielen Änderungen vom Sender (DVB)",
+                    getEpgImages: "Bilder laden",
+                    maxImagesPerEvent: "Bilder je Sendung (höchstens)",
+                    seriesEnabled: "Episodenlisten verwenden",
+                    seriesUrl: "Server der Episodenlisten",
+                    seriesPort: "Port des Servers",
+                    seriesMail: "eMail-Adresse zur Anmeldung am Server",
+                    seriesStoreToFs: "Episodenlisten zusätzlich als Dateien im Cache-Verzeichnis ablegen",
+                    scrapEpg: "Informationen zu Sendungen im EPG laden",
+                    scrapRecordings: "Informationen zu Aufnahmen laden",
+                    scrapMovieDbApiKey: "Eigener API-Schlüssel für TheMovieDB (leer = eingebauter)",
+                    netDevice: "Netzwerkschnittstelle des epgd (leer = automatisch)",
                     manualTimer2Done: "Manuelle Timer in die Auftragshistorie übernehmen",
                     timerJobFailedHistory: "Fehlgeschlagene Timeraufträge aufbewahren (Tage)",
                     messageHistory: "Meldungen aufbewahren (Tage, 0 = unbegrenzt)",
@@ -302,6 +332,17 @@ export default {
                 // shown below a field with an invalid value (else the expression of the backend)
                 paramFormats: {
                     liveStreamUrl: "muss mit http:// oder https:// beginnen, z.B. http://vdr:3000/TS/ (leer = aus)",
+                    updateAt: "Uhrzeit als hh:mm, z.B. 1:00 (leer = aus)",
+                    updateTime: "eine Zahl von 1 bis 199",
+                    daysInAdvance: "eine Zahl von 1 bis 30",
+                    daysToUpdate: "eine Zahl von 0 bis 30",
+                    updateThreshold: "eine Zahl von 1 bis 99999",
+                    maxImagesPerEvent: "eine Zahl von 1 bis 10",
+                    seriesUrl: "Rechnername ohne http://, z.B. www.eplists.de",
+                    seriesPort: "eine Portnummer, z.B. 2006",
+                    seriesMail: "höchstens 150 Zeichen, ohne Leerzeichen",
+                    scrapMovieDbApiKey: "nur Buchstaben und Ziffern (leer = eingebauter Schlüssel)",
+                    netDevice: "Name der Schnittstelle, z.B. eth0 (leer = automatisch)",
                     logoPath: "absoluter Pfad auf dem epgd-Host, höchstens 150 Zeichen (leer = Standard)",
                     logoSuffix: "1 bis 5 Zeichen, z.B. png",
                     timerJobFailedHistory: "eine Zahl von 0 bis 999",

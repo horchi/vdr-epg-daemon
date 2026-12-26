@@ -221,7 +221,7 @@ function profileTab($body) {
             $('<div class="row">').append(hfield(trt.chFormat, $chFormat, 'p_chFormat', 'grow'), hfield('VDR', $timerVdr, 'p_timerDefaultVDRuuid', 'grow'))),
          card('Benachrichtigungen',
             hfield(trp.mailReceiver, $('<div class="row row-tight">').append($mail, $mailTest), 'p_mailReceiver'),
-            field(trp.sendMessages, $('<div class="check-row">').append(mailTypes.map((m) => m.cb.$el)))),
+            hfield(trp.sendMessages, $('<div class="check-row">').append(mailTypes.map((m) => m.cb.$el)), 'p_mailReceiver')),
          card('Suche, Aufnahmen & VDR',
             withHelp(searchAdv.$el, 'p_searchAdv'),
             hfield(trp.record.subFolderSort, $recSort, 'p_recordSubFolderSort'),
@@ -264,8 +264,8 @@ function appearanceCard() {
          .on('click', function () { setTheme({ accent: a.color }); $(this).addClass('active').siblings().removeClass('active'); })));
 
    return card('Darstellung',
-      field('Theme', mode),
-      field('Akzentfarbe', $swatches),
+      hfield('Theme', mode, 'p_theme'),
+      hfield('Akzentfarbe', $swatches, 'p_theme'),
       $('<p class="dim small">').text('Gilt für dieses Gerät und wird sofort übernommen. „Automatisch“ folgt der Einstellung des Betriebssystems.'));
 }
 
@@ -762,7 +762,7 @@ function vdrsTab($body) {
          $('<dl class="kv">').append(kv),
          !isEpgd && listVersion && v.dbapi >= 9 ? channelSyncOption(v) : null,
          isEpgd ? $('<div class="btn-row">').append(
-            $('<button type="button" class="btn">').attr('title', 'Startet jetzt den EPG-Update-Lauf (Download bei den Providern, Abgleich, ...), sonst automatisch alle UpdateTime Stunden.\nNur im Zustand standby möglich.')
+            $('<button type="button" class="btn">').attr('title', 'Startet jetzt den EPG-Update-Lauf (Download bei den Providern, Abgleich, ...), sonst automatisch (siehe System › Uhrzeit des täglichen EPG-Updates).\nNur im Zustand standby möglich.')
                .prop('disabled', v.state !== 'standby').append(icon('refresh'), $('<span>').text('EPG-Update starten'))
                .on('click', () => updateEpg())) :
          $('<div class="btn-row">').append(
@@ -898,6 +898,11 @@ const ptNum = 0, ptTime = 1, ptBool = 2, ptAscii = 3, ptBitMask = 4;
 // parameters sharing one help text
 
 const helpAlias = {
+   updateTime: 'updateAt',
+   minEventTime: 'eventTime', maxEventTime: 'eventTime',
+   maxImagesPerEvent: 'getEpgImages',
+   seriesEnabled: 'series', seriesUrl: 'series', seriesPort: 'series', seriesMail: 'series', seriesStoreToFs: 'series',
+   scrapEpg: 'scrap', scrapRecordings: 'scrap', scrapMovieDbApiKey: 'scrap',
    hlsPath: 'cachePath',
    recCompleteMinPctVps: 'recCompleteMinPct',
    logoPath: 'logo', logoSuffix: 'logo', logoById: 'logo', logoUpperCase: 'logo', logoShowName: 'logo'
@@ -939,13 +944,13 @@ function systemTab($body) {
       if (needLogin)
          controls.push({ p: needLogin, get: () => nl.$cb.prop('checked') ? '1' : '0' });
 
-      const $table = $('<div class="sys-params">');
-
-      // order and titles from the language file, unknown parameters at the end (by name)
+      // groups, order and titles from the language file, unknown parameters in a group at the end (by name)
 
       const titles = trp.system.params || {};
-      const order = Object.keys(titles);
-      const rank = (p) => { const i = order.indexOf(p.name); return i < 0 ? order.length : i; };
+      const groups = (trp.system.groups || []).map((g) => ({ ...g, $table: $('<div class="sys-params">') }));
+      const others = { label: trp.system.others, params: [], $table: $('<div class="sys-params">') };
+      const groupOf = (p) => groups.find((g) => g.params.includes(p.name)) || others;
+      const rank = (p) => groupOf(p).params.indexOf(p.name);
 
       for (const p of params.filter((x) => x.owner === 'epgd').sort((a, b) => (rank(a) - rank(b)) || a.name.localeCompare(b.name))) {
          const v = p.value ?? p.default ?? '';
@@ -1004,13 +1009,13 @@ function systemTab($body) {
 
          const topic = 'p_' + (helpAlias[p.name] || p.name);
 
-         $table.append($('<div class="sys-row">').append(withHelp($('<label class="sys-name">').append($('<span>').text(titles[p.name] || p.name))
+         groupOf(p).$table.append($('<div class="sys-row">').append(withHelp($('<label class="sys-name">').append($('<span>').text(titles[p.name] || p.name))
             .attr('title', p.name + (p.valexp ? ' – Format: ' + p.valexp : '')), topic), $ctl));
       }
 
       $body.append($('<div class="settings-grid settings-grid-1">').append(
          card(tr.pages.login.label, withHelp(nl.$el, 'p_needLogin')),
-         card(trp.system.label, $table)),
+         [...groups, others].filter((g) => g.$table.children().length).map((g) => card(g.label, g.$table))),
          saveBar(async () => {
             const list = [];
 

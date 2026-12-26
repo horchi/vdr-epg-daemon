@@ -147,7 +147,7 @@ cppcd:
 # dependencies
 #--------------------------------------------------------
 
-HEADER = lib/db.h lib/common.h lib/config.h epgd.h series.h svdrpclient.h lib/curl.h HISTORY.h
+HEADER = lib/db.h lib/common.h lib/config.h lib/parameters.h epgd.h epgdconfig.h series.h svdrpclient.h lib/curl.h HISTORY.h
 
 channelmap.o	 :  channelmap.c  	 $(HEADER) channelmapfile.h
 channelmapfile.o : channelmapfile.c channelmapfile.h lib/common.h
@@ -158,7 +158,7 @@ series.o		    :  series.c      	 $(HEADER) series.h
 svdrpclient.o   :  svdrpclient.c 	 $(HEADER) svdrpclient.h
 update.o        :  update.c      	 $(HEADER)
 plugin.o        :  plugin.c      	 $(HEADER)
-epgdconfig.o    :  epgdconfig.c  	 $(HEADER) epgdconfig.h Make.config
+epgdconfig.o    :  epgdconfig.c  	 $(HEADER) Make.config
 httpd.o         :  httpd.c       	 $(HEADER) httpd.h channelmapfile.h
 webstore.o      :  webstore.c    	 $(HEADER) httpd.h channelmapfile.h
 webdo.o         :  webdo.c       	 $(HEADER) httpd.h channelmapfile.h
@@ -167,7 +167,7 @@ webtools.o      :  webtools.c    	 $(HEADER) httpd.h channelmapfile.h
 webstream.o     :  webstream.c   	 $(HEADER) httpd.h channelmapfile.h
 webremote.o     :  webremote.c   	 $(HEADER) httpd.h channelmapfile.h
 
-SCRHEADER = lib/curl.h
+SCRHEADER = lib/curl.h epgdconfig.h
 
 tvdbmanager.o                                 : $(SCRHEADER) tvdbmanager.h tvdbmanager.c lib/epgservice.h lib/epgservice.c lib/db.h lib/db.c
 moviedbmanager.o                              : $(SCRHEADER) moviedbmanager.h moviedbmanager.c lib/epgservice.h lib/epgservice.c lib/db.h lib/db.c

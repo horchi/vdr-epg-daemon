@@ -12,8 +12,6 @@ Erste Spalte 'Backend', Zweite Spalte 'Frontend'
  TODOs
 -----------------------------------
 
-++ VPS
-
 ++ WEBIF Dialog zum bearbeiten der Aufnahmen (Name, Genre, Category, Serien-Titel, User-ScrapIDs)
    Bearbeitung auch in Gruppen also mit einem Dialog für alle ausgewählten, für ganze Folgen einer Serie oder Staffel
     -> klären, wie man das zu den Aufzeichnungen auf der Platte ausrollt

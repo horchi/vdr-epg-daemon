@@ -310,6 +310,12 @@ have been put to `./contrib`, hopefully serving your needs (or at least giving y
 
 ## epgd Configuration
 
+Only the settings needed to start (database, web server, views, plugins) are part of the `epgd.conf`. All others are edited in the
+web interface (*Einstellungen → System*): EPG update, pictures, series, scraper and network device. epgd imports their values from an
+existing `epgd.conf` once at the first start, afterwards these entries are ignored and can be removed: `UpdateTime`, `CheckInitial`,
+`DaysInAdvance`, `DaysToUpdate`, `XmlStoreToFs`, `UpdateThreshold`, `GetEPGImages`, `MaxImagesPerEvent`, `SeriesEnabled`, `SeriesUrl`, `SeriesPort`, `SeriesMail`,
+`SeriesStoreToFs`, `ScrapEpg`, `ScrapRecordings`, `ScrapMovieDbApiKey`, `NetDevice`.
+
 | Parameter | Default | Description |
 |---|---|---|
 | `DbHost` | localhost | IP/name of the MariaDB server host |
@@ -317,28 +323,11 @@ have been put to `./contrib`, hopefully serving your needs (or at least giving y
 | `DbName` | epg2vdr | name of the database |
 | `DbUser` | epg2vdr | database user |
 | `DbPass` | epg | database password |
-| `DaysInAdvance` | 8 | download (insert) EPG information for the next # days |
-| `DaysToUpdate` | 2 | update # already inserted days |
-| `UpdateTime` | 2 | perform automatic update every # hours |
-| `XmlStoreToFs` | 0 | store XML files to the filesystem, for debugging |
-| `GetEpgImages` | 0 | download images with the EPG information |
-| `NetDevice` | first device | network device of epgd (used e.g. for WOL) |
 | `HttpDevice` | all devices | epghttpd listens on this device |
-| `MaxImagesPerEvent` | | how many pictures per event should be downloaded |
-| `EpgImageSize` | | 0 = 174x130, 1 = 329x245, 2 = 525x400 |
-| `CachePath` | /var/cache/epgd | path to the cache of the XML files if `XmlStoreToFs` or `SeriesStoreToFs` is enabled, overwritten by the parameter `cachePath` of the web interface (*Einstellungen → System*) if set there |
-| `SeriesEnabled` | 1 | get series from eplists.constabel.net |
-| `SeriesPort` | 2006 | |
-| `SeriesStoreToFs` | 0 | |
-| `SeriesUrl` | eplists.constabel.net | |
-| `ScrapEpg` | 1 | scrap EPG content 0/1 |
-| `ScrapRecordings` | 1 | scrap recordings 0/1 |
+| `CachePath` | /var/cache/epgd | path to the cache of the XML files and other downloaded files, overwritten by the parameter `cachePath` of the web interface (*Einstellungen → System*) if set there |
 | `EpgView` | eventsview.sql | use this if you want to design your own view for detailed EPG views and the live plugin - `eventsview.sql` can be overwritten on updates, so use a different name |
 | `EpgViewWeb` | eventsviewplain.sql | use this if you want to design your own view for detailed EPG views in the WebIF - `eventsviewplain.sql` can be overwritten on updates, so use a different name |
-| `CheckInitial` | 1 | enable or disable the initial update of your external EPG provider after starting epgd |
-| `UpdateThreshold` | 500 | call merging of DVB and external EPG after `<x>` DVB changes and update clients |
-| `UseProxy` | 0 | enable HTTP proxy |
-| `HttpProxy` | | name of the proxy |
+| `HttpProxy` | | HTTP proxy, only used by the sngtv plugin |
 | `UserName` | | username of your proxy |
 | `Password` | | password of your proxy |
 

@@ -4,8 +4,8 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.40"
-#define VERSION_DATE "25.12.2026"
+#define _VERSION     "1.4.41"
+#define VERSION_DATE "26.12.2026"
 #define DB_API       9
 
 #ifdef GIT_REV
@@ -16,6 +16,12 @@
 
 /*
  * ------------------------------------
+
+2026-12-26: version 1.4.41 (horchi)
+   - Added: webif, time of the daily EPG update
+   - Change: webif, most settings of the epgd.conf moved to the web interface (imported automatically)
+   - Bugfix: pictures were missing while the EPG update was running
+   - Bugfix: subtitle was only a copy of the title for many events, now the DVB subtitle is used if available
 
 2026-12-25: version 1.4.40 (horchi)
    - Added: VPS per channel (channelmap.conf), default for new timers (needs epg2vdr >= 1.2.33)

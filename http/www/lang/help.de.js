@@ -454,6 +454,12 @@ export const sections = [
          </div>
          <h4>Profil im Einzelnen</h4>
          <p>Die <b>?</b>-Knöpfe auf der Einstellungsseite zeigen den jeweiligen Abschnitt.</p>
+         <div id="h_p_theme" class="help-param">
+            <h5>Darstellung</h5>
+            <p>Helles oder dunkles <i>Theme</i>, <i>Automatisch</i> folgt der Einstellung des Betriebssystems. Die
+            <i>Akzentfarbe</i> färbt Knöpfe, Links und Markierungen. Beides wird sofort übernommen und gilt nur für diesen
+            Browser, <b>Speichern</b> ist nicht nötig.</p>
+         </div>
          <div id="h_p_startPage" class="help-param">
             <h5>Startseite</h5>
             <p>Die Seite, die beim Aufruf der Weboberfläche ohne Seitenadresse (z.B. über ein Lesezeichen auf die
@@ -541,6 +547,65 @@ export const sections = [
             <p>Die Weboberfläche ist nur nach Anmeldung nutzbar, jeder Benutzer hat dann eigene Profil-Einstellungen und die
             im Tab <i>Benutzer</i> vergebenen Rechte. Einschalten lässt sich der Login nur, wenn es einen aktiven Benutzer
             gibt – sonst würde man sich aussperren. Nach dem Speichern lädt die Seite neu.</p>
+         </div>
+         <div id="h_p_updateAt" class="help-param">
+            <h5>Uhrzeit und Abstand der EPG-Updates</h5>
+            <p>Um die <i>Uhrzeit</i> (z.B. <code>1:00</code>) startet epgd täglich den EPG-Update-Lauf. Ist der <i>Abstand</i>
+            kleiner als 24 Stunden, folgen von da an weitere Läufe, bei 12 also um 1:00 und 13:00 Uhr. Ohne Uhrzeit läuft das
+            Update nur nach dem Abstand, gerechnet ab dem Start des epgd bzw. dem Ende des letzten Laufs. Eine Änderung gilt sofort.</p>
+         </div>
+         <div id="h_p_checkInitial" class="help-param">
+            <h5>EPG-Update gleich nach dem Start</h5>
+            <p>Startet den EPG-Update-Lauf kurz nach dem Start des epgd. Ausgeschaltet wartet epgd auf den nächsten
+            geplanten Lauf – außer die Datenbank enthält noch kein externes EPG oder die Kanalzuordnung wurde geändert.</p>
+         </div>
+         <div id="h_p_daysInAdvance" class="help-param">
+            <h5>EPG laden für die nächsten Tage</h5>
+            <p>Für wie viele Tage im Voraus epgd die Daten bei den EPG-Quellen lädt. Wie weit sie tatsächlich reichen, hängt von
+            der jeweiligen Quelle ab.</p>
+         </div>
+         <div id="h_p_daysToUpdate" class="help-param">
+            <h5>Bereits geladene Tage erneut prüfen</h5>
+            <p>Für so viele Tage prüft das Plugin epgdata bei jedem Lauf, ob es neuere Daten gibt. Spätere, schon geladene Tage
+            werden übersprungen. Auf die anderen EPG-Quellen hat der Wert keinen Einfluss.</p>
+         </div>
+         <div id="h_p_xmlStoreToFs" class="help-param">
+            <h5>Geladene XML-Daten ablegen</h5>
+            <p>Die Plugins tvm und epgdata legen die geladenen Daten zusätzlich als XML-Dateien im Cache-Verzeichnis ab,
+            nur zur Fehlersuche nötig.</p>
+         </div>
+         <div id="h_p_updateThreshold" class="help-param">
+            <h5>EPG abgleichen ab … Änderungen</h5>
+            <p>Die VDRs melden laufend das EPG der Sender (DVB). Sind mehr als so viele Sendungen geändert, gleicht epgd sie
+            zwischen den Update-Läufen mit dem externen EPG ab. Kleinere Werte gleichen öfter ab und erzeugen mehr Last.</p>
+         </div>
+         <div id="h_p_getEpgImages" class="help-param">
+            <h5>Bilder zum EPG</h5>
+            <p>Lädt die Bilder der EPG-Quellen in die Datenbank, höchstens die eingestellte Zahl je Sendung. Das Plugin sngtv lädt Bilder
+            nur, wenn sie zusätzlich in der <code>epgd.conf</code> eingeschaltet sind (<code>sngtv.images = 1</code>). Eine Änderung
+            gilt ab dem nächsten EPG-Update.</p>
+         </div>
+         <div id="h_p_series" class="help-param">
+            <h5>Serien (eplists)</h5>
+            <p>Mit den Episodenlisten ergänzt epgd bei Serien Staffel und Folge. <i>Server</i> und <i>Port</i> müssen normalerweise
+            nicht geändert werden, die <i>eMail-Adresse</i> wird bei der Anmeldung an den Server übermittelt. Die Ablage als
+            Dateien dient nur zur Kontrolle.</p>
+         </div>
+         <div id="h_p_scrap" class="help-param">
+            <h5>Scraper</h5>
+            <p>Lädt zu Serien und Filmen Beschreibungen, Schauspieler und Bilder von TheTVDB und TheMovieDB, getrennt schaltbar für
+            die Sendungen im EPG und die Aufnahmen. Ein eigener <i>API-Schlüssel</i> für TheMovieDB ist nicht nötig.</p>
+         </div>
+         <div id="h_p_netDevice" class="help-param">
+            <h5>Netzwerkschnittstelle</h5>
+            <p>Über diese Schnittstelle des epgd-Hosts werden VDRs aufgeweckt (Wake-on-LAN), ihre Adresse steht in den Links der
+            Mails. Die in der Übersicht der VDRs angezeigte Adresse des epgd ändert sich erst nach seinem Neustart.</p>
+         </div>
+         <div id="h_p_eventTime" class="help-param">
+            <h5>EPG-Daten vorhanden ab / bis</h5>
+            <p>Nur Anzeige: der Zeitraum, den der letzte EPG-Update-Lauf in der Datenbank abgedeckt hat. Sendungen, die seit mehr
+            als 6 Stunden zu Ende sind, löscht jeder Lauf. Das Ende ergibt sich aus den <i>nächsten Tagen</i>, für die EPG
+            geladen wird – einzelne Quellen können kürzer reichen.</p>
          </div>
          <div id="h_p_manualTimer2Done" class="help-param">
             <h5>Manuelle Timer in die Auftragshistorie übernehmen</h5>

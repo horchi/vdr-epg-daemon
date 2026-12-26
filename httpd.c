@@ -462,6 +462,7 @@ int cEpgHttpd::initDb()
    tell(eloAlways, "Info: Eloquence set to '%s' => 0x%04x", elo, EpgdConfig.eloquence);
 
    loadHlsPath();
+   EpgdConfig.loadParameters(this, false);     // import is done by the epgd
 
    // ----------
    // select *
