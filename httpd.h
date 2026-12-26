@@ -257,10 +257,6 @@ class cEpgHttpd : public cFrame, public cWebTools, public cSystemNotification
                                    const char* version, const char* upload_data,
                                    size_t* upload_data_size, void** con_cls);
 
-      static MHD_Result askForAuthentication(struct MHD_Connection* connection, const char* realm);
-      static int isAuthenticated(struct MHD_Connection* connection,
-                                 const char* username, const char* password);
-
       // data
 
       MHD_Daemon* daemon {};

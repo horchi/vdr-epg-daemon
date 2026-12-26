@@ -3,7 +3,7 @@
 import { state, rights, hasRight } from './state.js';
 import { get, log } from './api.js';
 import { loadProfile, loadChannels, loadVdrs, selectVdr } from './data.js';
-import { ensureLogin, logout, showLoginForm } from './session.js';
+import { ensureLogin, logout } from './session.js';
 import { busy, toastError, confirmBox } from './ui.js';
 import { icon } from './icons.js';
 import { epgdInfo, shortVersion } from './vdrstate.js';
@@ -37,6 +37,8 @@ let $content = null;
 let currentPage = null;
 
 function buildLayout() {
+   $('body').addClass('login-only');         // removed by the login, see session.js
+
    const $nav = $('<nav class="nav" id="nav">');
 
    $('<header class="topbar">').append(
@@ -112,9 +114,6 @@ function renderMenu() {
       $user.append($('<button type="button" class="btn btn-flat">').attr('title', tr.pages.login.logout)
          .append(icon('user'), $('<span>').text(state.login.user), icon('logout'))
          .on('click', async () => { if (await confirmBox('Wirklich abmelden?', tr.pages.login.logout)) logout(); }));
-   else if (state.profile.needLogin == 1)
-      $user.append($('<button type="button" class="btn btn-flat">').append(icon('user'), $('<span>').text(tr.pages.login.label))
-         .on('click', () => showLoginForm()));
 }
 
 function renderVdrs() {
@@ -172,8 +171,10 @@ try { lastPage = localStorage.getItem(LAST_PAGE_KEY); }
 catch (e) { /* no storage */ }
 
 function route() {
-   if (!state.login.rights)
+   if (!state.login.rights) {
+      document.title = 'EPGd';
       return $content.empty();
+   }
 
    let start = String(state.profile.startPage || '').replace(/^menu_/, '');
    start = pageAlias[start] || start;

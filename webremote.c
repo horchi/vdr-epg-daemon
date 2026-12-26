@@ -399,6 +399,19 @@ MHD_Result cEpgHttpd::serveRemote(MHD_Connection* tcp, const char* url)
             body.replace(pos, strlen(wsUrl), "(location.protocol == \"https:\" ? \"wss://\" : \"ws://\") + location.host"
                          " + location.pathname.replace(/[^\\/]*$/, \"\")");
       }
+
+      // the images are requested from the root of the page -> from me, by the session of the user
+
+      if (currentSession)
+      {
+         for (const char* path : { "/data/channellogo?", "/data/eventimg?" })
+         {
+            const std::string by = "/sid" + currentSession->id + path;
+
+            for (size_t pos = 0; (pos = body.find(path, pos)) != std::string::npos; pos += by.size())
+               body.replace(pos, strlen(path), by);
+         }
+      }
    }
    else if (strcmp(sfx, "svg") == 0)
       contentType = "image/svg+xml";

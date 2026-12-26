@@ -52,8 +52,6 @@ struct cEpgdConfig : public cEpgConfig
       int httpPort {9999};
       char httpDevice[20+TB] {};
       int httpUseTls {no};
-      char httpUser[100+TB] {};
-      char httpPass[100+TB] {};
       char proxy[256+TB] {};
       char proxyuser[100+TB] {};
       char proxypwd[100+TB] {};

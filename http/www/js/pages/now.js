@@ -1,7 +1,7 @@
 // Page "Programm" – what's on now / next / at a given time / quick search
 
 import { state } from '../state.js';
-import { get, post } from '../api.js';
+import { get, post, mediaUrl } from '../api.js';
 import { busy, toastError, stickyBar } from '../ui.js';
 import { toDate, nowUnix, unixTime, formatTime, formatDate, progressOf, toLocalInput, fromLocalInput, textToHtml } from '../utils.js';
 import { channelBadge, doneBadge } from '../data.js';
@@ -277,7 +277,7 @@ function eventCard(e) {
    const progress = progressOf(e.starttime, e.duration);
    const desc = e.shortdescription || e.shorttext;
    const img = state.profile.eventImgPath && e.imagecount
-      ? '/' + state.profile.eventImgPath + '?' + new URLSearchParams({ no: 0, maxW: 200, maxH: 140, id: e.id }) : null;
+      ? mediaUrl(state.profile.eventImgPath, { no: 0, maxW: 200, maxH: 140, id: e.id }) : null;
 
    const $time = $('<div class="ev-time">').append(
       $('<b>').text(formatTime(e.starttime)), ' – ', formatTime(end) + ' ' + tr.oClock,

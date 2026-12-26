@@ -53,7 +53,7 @@ OBJS += scraper/tvdbscraper/tvdbseries.o
 OBJS += scraper/moviedbscraper/themoviedbscraper.o scraper/moviedbscraper/moviedbmovie.o
 OBJS += scraper/moviedbscraper/moviedbactor.o
 
-HTTPOBJS += epgdconfig.o channelmapfile.o webstore.o webdo.o webstream.o webremote.o webauth.o webtools.o httpd.o svdrpclient.o
+HTTPOBJS += epgdconfig.o channelmapfile.o webstore.o webdo.o webstream.o webremote.o webtools.o httpd.o svdrpclient.o
 
 # rules:
 
@@ -162,7 +162,6 @@ epgdconfig.o    :  epgdconfig.c  	 $(HEADER) Make.config
 httpd.o         :  httpd.c       	 $(HEADER) httpd.h channelmapfile.h
 webstore.o      :  webstore.c    	 $(HEADER) httpd.h channelmapfile.h
 webdo.o         :  webdo.c       	 $(HEADER) httpd.h channelmapfile.h
-webauth.o       :  webauth.c       	 $(HEADER) httpd.h channelmapfile.h
 webtools.o      :  webtools.c    	 $(HEADER) httpd.h channelmapfile.h
 webstream.o     :  webstream.c   	 $(HEADER) httpd.h channelmapfile.h
 webremote.o     :  webremote.c   	 $(HEADER) httpd.h channelmapfile.h

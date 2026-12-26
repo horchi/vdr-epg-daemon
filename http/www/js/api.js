@@ -25,13 +25,13 @@ export function apiUrl(path) {
    return '/' + (state.login.session ? 'sid' + state.login.session + '/' : '') + path;
 }
 
-// url for media (images) – these need no session
+// url for media (images) incl. session prefix
 
 export function mediaUrl(path, params) {
    if (!path)
       return null;
 
-   const base = /^(https?:)?\//.test(path) ? path : '/' + path;
+   const base = /^(https?:)?\/\//.test(path) ? path : apiUrl(path.replace(/^\//, ''));
    return base + '?' + new URLSearchParams(params).toString();
 }
 

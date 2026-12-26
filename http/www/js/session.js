@@ -33,6 +33,12 @@ function setLogin(login) {
    const old = state.login;
    state.login = login;
 
+   if (login.session || login.rights)
+      $('body').removeClass('login-only');
+
+   if (login.session)            // images already on the page: lazy ones are still to be loaded, by the new session
+      $('img[src^="/sid"]').attr('src', (i, src) => src.replace(/^\/sid[^/]*/, '/sid' + login.session));
+
    if (old.user !== login.user || old.rights !== login.rights)    // a silent re-login (new session) is no change
       $(window).trigger('login:changed', [old]);
 }
@@ -66,7 +72,9 @@ export async function ensureLogin() {
    return showLoginForm();
 }
 
-export function showLoginForm() {
+function showLoginForm() {
+   $('body').addClass('login-only');         // hide the page as long as not logged in
+
    return new Promise((resolve) => {
       const $form = $('<form class="form login-form">').append(
          $('<label>').text(trl.userName).append('<input name="user" autocomplete="username" required autofocus>'),

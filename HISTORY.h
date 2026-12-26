@@ -4,7 +4,7 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.41"
+#define _VERSION     "1.4.42"
 #define VERSION_DATE "26.12.2026"
 #define DB_API       9
 
@@ -16,6 +16,13 @@
 
 /*
  * ------------------------------------
+
+2026-12-26: version 1.4.42 (horchi)
+   - Change: webif, only the login is shown as long as not logged in (if login is required)
+   - Change: webif, channels, VDRs and pictures only with login (if login is required)
+   - Bugfix: epghttpd, files outside of the web directory could be read without login
+   - Bugfix: epghttpd, crash on invalid session in the url
+   - Removed: options HttpUser and HttpPass of the epgd.conf, use the login of the web interface instead
 
 2026-12-26: version 1.4.41 (horchi)
    - Added: webif, time of the daily EPG update

@@ -206,6 +206,13 @@ img { max-width: 100%; }
 .sb-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
 .sb-version { flex: none; opacity: .8; }
 
+/* ------------------------------------------------------------------------ login */
+
+/* not logged in: only the login form, everything else (also dialogs opened before) is hidden */
+
+body.login-only > :is(.topbar, .content, .statusbar), body.login-only > dialog:not(.dlg-login) { display: none; }
+.dlg-login::backdrop { background: var(--bg); }
+
 /* ------------------------------------------------------------------------ layout */
 
 .content { max-width: 1600px; margin: 0 auto; padding: 16px; }
