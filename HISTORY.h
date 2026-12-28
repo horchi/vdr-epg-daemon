@@ -4,8 +4,8 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.42"
-#define VERSION_DATE "26.12.2026"
+#define _VERSION     "1.4.43"
+#define VERSION_DATE "28.12.2026"
 #define DB_API       9
 
 #ifdef GIT_REV
@@ -16,6 +16,12 @@
 
 /*
  * ------------------------------------
+
+2026-12-28: version 1.4.43 (horchi)
+   - Added: webif, default priority and lifetime for new timers and search timers (MINIXJR)
+   - Added: webif, wakeup hours adjustable in the settings and per search timer (MINIXJR)
+   - Bugfix: timers of search timers without priority or lifetime got 0 instead of the VDR defaults (MINIXJR)
+   - Bugfix: webif, editing a timer without wakeup hours switched off the wakeup (MINIXJR)
 
 2026-12-26: version 1.4.42 (horchi)
    - Change: webif, only the login is shown as long as not logged in (if login is required)
