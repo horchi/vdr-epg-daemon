@@ -4,7 +4,7 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.46"
+#define _VERSION     "1.4.47"
 #define VERSION_DATE "28.12.2026"
 #define DB_API       9
 
@@ -16,6 +16,10 @@
 
 /*
  * ------------------------------------
+
+2026-12-28: version 1.4.47 (horchi)
+   - Added: unique event ids over all EPG sources, assigned by epgd (plugins have to use getEventId())
+   - Added: log message if different EPG sources use the same event id
 
 2026-12-28: version 1.4.46 (horchi)
    - Added: webif, tolerated interruption of a recording by a restart of the VDR (epg2vdr >= 1.2.36)

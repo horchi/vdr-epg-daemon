@@ -545,6 +545,12 @@ int Epgdata::processFile(const char* data, int size, const char* fileRef)
       extid = strdup(prop);
       xmlFree(prop);
 
+      if (!(eventid = obj->getEventId(getSource(), eventid)))
+      {
+         free(extid);
+         continue;
+      }
+
       obj->mapDb->clear();
       obj->mapDb->setValue("EXTERNALID", extid);
       obj->mapDb->setValue("SOURCE", getSource());

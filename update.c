@@ -394,6 +394,9 @@ int cEpgd::checkDbDdl()
 //***************************************************************************
 
 cDbFieldDef changeCountDef("CHG_COUNT", "count(1)", cDBS::ffUInt, 0, cDBS::ftData);
+cDbFieldDef conflictSourceDef("CONFLICT_SOURCE", "max(source)", cDBS::ffAscii, 10, cDBS::ftData);
+cDbFieldDef idRangeDef("ID_RANGE", "", cDBS::ffUBigInt, 0, cDBS::ftData);
+cDbFieldDef idRangeSourceDef("ID_RANGE_SOURCE", "source", cDBS::ffAscii, 10, cDBS::ftData);
 cDbFieldDef mergedImageCountDef("IMG_COUNT", "count(distinct r.lfn)", cDBS::ffUInt, 0, cDBS::ftData);
 cDbFieldDef maxLvDistanceDef("LV_DISTANCE", "", cDBS::ffUInt, 0, cDBS::ftData);
 
@@ -746,6 +749,27 @@ int cEpgd::initDb()
    countMergedImages->build(" and ifnull(d.delflg, 'N') != 'Y' and d.imagecount > 0");
 
    status += countMergedImages->prepare();
+
+   //---------------------
+   // check if the event id is already used by another external source
+   //
+   // select max(source)
+   //   from events
+   //   where eventid = ? and source != ?
+   //     and source != 'vdr' and ifnull(delflg, 'N') != 'Y'
+
+   conflictSource.setField(&conflictSourceDef);
+
+   selectIdConflict = new cDbStatement(eventsDb);
+
+   selectIdConflict->build("select ");
+   selectIdConflict->bind(&conflictSource, cDBS::bndOut);
+   selectIdConflict->build(" from %s where ", eventsDb->TableName());
+   selectIdConflict->bindTextFree("eventid = ?", eventsDb->getValue("EVENTID"));
+   selectIdConflict->bindTextFree(" and source != ?", eventsDb->getValue("SOURCE"));
+   selectIdConflict->build(" and source != 'vdr' and ifnull(delflg, 'N') != 'Y'");
+
+   status += selectIdConflict->prepare();
 
    // --------------------
    // select max(updsp) from episodes
@@ -1140,6 +1164,8 @@ int cEpgd::exitDb()
    delete cleanupTimerActions;       cleanupTimerActions = nullptr;
    delete selectNotAssumedTimers;    selectNotAssumedTimers = nullptr;
    delete countMergedImages;         countMergedImages = nullptr;
+   delete selectIdConflict;          selectIdConflict = nullptr;
+   eventIdOffsets.clear();
 
    delete procMergeEpg;              procMergeEpg = nullptr;
    delete procUser;                  procUser = nullptr;
@@ -2203,6 +2229,8 @@ int cEpgd::update()
 
    tell(eloInfo, "EPG %s started", fullupdate ? "Full-Update" : fullreload ? "Reload" : "Update");
 
+   eventIdConflicts.clear();
+
    // loop from today over configured range ..
 
    for (int day = 0; day < EpgdConfig.days && !doShutDown(); day++)
@@ -2212,6 +2240,10 @@ int cEpgd::update()
       if (!dbConnected())
          return fail;
    }
+
+   for (const auto& e : eventIdConflicts)
+      tell(eloAlways, "Error: Got %zu events with the same id at different sources (%s), pictures may be mixed up",
+           e.second, e.first.c_str());
 
    fullupdate = no;
    double mb = (double)stat.bytes / 1024.0 / 1024.0;
@@ -2269,6 +2301,176 @@ xmlDocPtr cEpgd::transformXml(const char* buffer, int size,
 }
 
 //***************************************************************************
+// Get Event Id
+//   the ids of the providers are only unique per source, therefore each
+//   source gets its own range. The modulo is no problem since the ids of the
+//   events which exist at the same time are close together
+//***************************************************************************
+
+tEventId cEpgd::getEventId(const char* source, uint64_t origId)
+{
+   if (isEmpty(source) || !origId)
+      return 0;
+
+   auto it = eventIdOffsets.find(source);
+
+   if (it == eventIdOffsets.end())
+   {
+      int64_t offset {na};
+
+      if (assignEventIdRange(source, offset) != success)
+         return 0;              // database error, try again with the next event
+
+      it = eventIdOffsets.emplace(source, offset).first;
+   }
+
+   if (it->second == na)
+      return 0;
+
+   return it->second + origId % eventIdRangeSize;
+}
+
+//***************************************************************************
+// Assign Event Id Range
+//   set offset to the one of the source or to na if no range is left, returns
+//   fail only on database errors. The offset is stored at the parameters
+//   (epgd / eventIdOffset.<source>)
+//***************************************************************************
+
+int cEpgd::assignEventIdRange(const char* source, int64_t& offset)
+{
+   const std::string prefix {"eventIdOffset."};
+   const std::string name = prefix + source;
+   std::set<uint64_t> assigned;           // ranges of the known sources
+   std::set<uint64_t> used;               // ranges with events of other sources
+   int64_t range {na};
+
+   offset = na;
+
+   // select name, value from parameters
+   //   where owner = 'epgd' and name like 'eventIdOffset.%'
+
+   cDbStatement selectOffsets(parameterDb);
+
+   selectOffsets.build("select ");
+   selectOffsets.bind("NAME", cDBS::bndOut);
+   selectOffsets.bind("VALUE", cDBS::bndOut, ", ");
+   selectOffsets.build(" from %s where %s = 'epgd' and %s like '%s%%'", parameterDb->TableName(),
+                       parameterDb->getField("OWNER")->getDbName(),
+                       parameterDb->getField("NAME")->getDbName(), prefix.c_str());
+
+   if (selectOffsets.prepare() != success)
+      return fail;
+
+   parameterDb->clear();
+
+   for (int f = selectOffsets.find(); f; f = selectOffsets.fetch())
+   {
+      int64_t value = atoll(parameterDb->getStrValue("VALUE"));
+
+      if (name == parameterDb->getStrValue("NAME"))
+      {
+         selectOffsets.freeResult();
+         offset = value;
+         return success;
+      }
+
+      assigned.insert(value / eventIdRangeSize);
+   }
+
+   selectOffsets.freeResult();
+
+   // new source, take over the range of its already existing events (if not assigned to another source)
+   //
+   // select distinct source, eventid div <size> from events
+   //   where source != 'vdr'
+
+   cDbValue rangeValue;
+   cDbValue sourceValue;
+   cDbStatement selectRanges(eventsDb);
+
+   rangeValue.setField(&idRangeDef);
+   sourceValue.setField(&idRangeSourceDef);
+
+   selectRanges.build("select distinct ");
+   selectRanges.bind(&sourceValue, cDBS::bndOut);
+   selectRanges.build(", eventid div %" PRIu64, eventIdRangeSize);
+   selectRanges.appendBinding(&rangeValue, cDBS::bndOut);
+   selectRanges.build(" from %s where source != 'vdr'", eventsDb->TableName());
+
+   if (selectRanges.prepare() != success)
+      return fail;
+
+   for (int f = selectRanges.find(); f; f = selectRanges.fetch())
+   {
+      int64_t r = rangeValue.getBigintValue();
+
+      if (strcmp(sourceValue.getStrValue(), source) != 0)
+         used.insert(r);
+      else if (r < eventIdRangeCount && !assigned.count(r))
+         range = std::max(range, r);
+   }
+
+   selectRanges.freeResult();
+
+   if (!dbConnected())
+      return fail;
+
+   // else the first free one
+
+   for (int r = 0; range == na && r < eventIdRangeCount; r++)
+   {
+      if (!assigned.count(r) && !used.count(r))
+         range = r;
+   }
+
+   if (range == na)
+   {
+      tell(eloAlways, "Error: No free event id range for source '%s', ignoring its events", source);
+      return success;
+   }
+
+   int64_t value = range * eventIdRangeSize;
+
+   parameterDb->clear();
+   parameterDb->setValue("OWNER", "epgd");
+   parameterDb->setValue("NAME", name.c_str());
+   parameterDb->setValue("VALUE", std::to_string(value).c_str());
+
+   if (parameterDb->store() != success)
+      return fail;
+
+   offset = value;
+   tell(eloInfo, "Assigned event id offset %" PRId64 " to source '%s'", offset, source);
+
+   return success;
+}
+
+//***************************************************************************
+// Check Event Id Conflict
+//   the event ids have to be unique over all external sources since the
+//   imagerefs are stored by event id only
+//***************************************************************************
+
+void cEpgd::checkEventIdConflict()
+{
+   if (selectIdConflict->execute() != success)
+      return;
+
+   std::string other = conflictSource.getStrValue();
+   selectIdConflict->freeResult();
+
+   if (other.empty())
+      return;
+
+   // log only the first one, the count is reported at the end of the update
+
+   if (!eventIdConflicts[std::string(eventsDb->getStrValue("SOURCE")) + "/" + other]++)
+      tell(eloAlways, "Error: Event id %" PRId64 " of source '%s' is already used by source '%s'",
+           eventsDb->getBigintValue("EVENTID"), eventsDb->getStrValue("SOURCE"), other.c_str());
+}
+
+//***************************************************************************
 // Parse XML Event
 //***************************************************************************
 
@@ -2282,6 +2484,7 @@ int cEpgd::parseEvent(cDbRow* event, xmlNode* node)
    std::string comp;
 
    cSystemNotification::check();
+   checkEventIdConflict();
 
    for (xmlNodePtr n = node->xmlChildrenNode; n; n = n->next)
    {

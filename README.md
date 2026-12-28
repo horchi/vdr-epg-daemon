@@ -273,6 +273,8 @@ This is only true if you use all plugins. If you use only one of them replace `*
 
 Look carefully through your generated files!
 
+How to write a plugin for another EPG provider is described in [PLUGINS.md](PLUGINS.md).
+
 ## epgd Update
 
 If a table alter is required, the epgd alters and creates the tables automatically after start (if the new, modified
