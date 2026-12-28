@@ -113,6 +113,8 @@ class cEpgHttpd : public cFrame, public cWebTools, public cSystemNotification
       int setSession(const char* sessionId);
       int hasRights(const char* url, json_t* response, int& statusCode);
       int needLogin();
+      bool isAdmin();
+      int grantAdmin(const char* user);
 
       int loop();
       int atConfigItem(const char* Name, const char* Value) override;

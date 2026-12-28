@@ -81,6 +81,8 @@ class cEpisodeFile : public cListObject
 
       int isLink()    { return link.length() > 0; }
 
+      static bool isValidName(const std::string& n) { return !n.empty() && n.find('/') == std::string::npos; }
+
       int storeToTable(cDbTable* episodeDb, cDbTable* eventsDb, const cList<cLine>* linkLines = nullptr);
 
       int storeToFile(const char* aPath)

@@ -282,6 +282,7 @@ class cEpgd : public cFrame, public cSystemNotification
 
       int initScrapers();
       void exitScrapers();
+      void checkScrapers();
       bool checkEventsForRecording(int eventId, const std::string& channelId, int& seriesId, int& episodeId, int& movieId);
 
       // data

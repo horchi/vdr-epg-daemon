@@ -357,7 +357,8 @@ export const sections = [
             <li><b>Profil</b> – persönliche Einstellungen: Startseite, Schnellzeiten, Standardwerte für Timer, E-Mail-Benachrichtigungen u.a.
                 Gespeichert werden nur geänderte Werte.</li>
             <li><b>Kanäle</b> – Reihenfolge und Sichtbarkeit der Kanäle in der Weboberfläche (Details unten).</li>
-            <li><b>Benutzer</b> – Benutzer der Weboberfläche mit ihren Rechten. Ein Recht schließt seine Unterrechte ein.</li>
+            <li><b>Benutzer</b> – Benutzer der Weboberfläche mit ihren Rechten. Ein Recht schließt seine Unterrechte ein.
+                Bearbeiten kann sie nur ein <a href="#help?t=p_needLogin">Admin</a>.</li>
             <li><b>System</b> – Login-Pflicht und alle Parameter des epgd-Backends, darunter die Einstellungen für das
                 <a href="#help?t=streaming">Streaming im Browser</a>.
                 Die Login-Pflicht lässt sich nur einschalten, wenn es einen aktiven Benutzer gibt.</li>
@@ -563,6 +564,15 @@ export const sections = [
             <p>Die Weboberfläche ist nur nach Anmeldung nutzbar, jeder Benutzer hat dann eigene Profil-Einstellungen und die
             im Tab <i>Benutzer</i> vergebenen Rechte. Einschalten lässt sich der Login nur, wenn es einen aktiven Benutzer
             gibt – sonst würde man sich aussperren. Nach dem Speichern lädt die Seite neu.</p>
+            <p><b>Wichtig:</b> Ist die Weboberfläche von außen erreichbar (Portweiterleitung, Reverse-Proxy o.ä.), muss der
+            Login eingeschaltet sein. Ohne ihn hat jeder, der den Port erreicht, vollen Zugriff auf Timer, Aufnahmen und alle
+            Einstellungen. Den Zugriff von außen außerdem nur verschlüsselt (https) oder besser per VPN erlauben. Die
+            Einstellungen im Tab <i>System</i> kann bei eingeschaltetem Login nur ändern, wer das Recht dazu hat.</p>
+            <p><b>Admin:</b> Benutzer und Rechte, die Login-Pflicht, die Skripte und die Verzeichnisse (Cache, HLS, Logos) kann
+            nur ein Benutzer mit dem Admin-Recht ändern, auch wenn kein Login erforderlich ist (dann über <i>Als Admin
+            anmelden</i>). Den ersten Admin legt auf dem Rechner des epghttpd der Befehl
+            <code>epghttpd -A &lt;Benutzer&gt;</code> an: Einen vorhandenen Benutzer erweitert er um das Admin-Recht, einen neuen
+            legt er mit allen Rechten an. Danach neu anmelden. Der letzte aktive Admin lässt sich nicht entfernen.</p>
          </div>
          <div id="h_p_updateAt" class="help-param">
             <h5>Uhrzeit und Abstand der EPG-Updates</h5>

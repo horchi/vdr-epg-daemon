@@ -7,6 +7,7 @@ import { formatDateTime, sizeText, agoText } from '../utils.js';
 import { icon } from '../icons.js';
 import { vdrState, epgdState, startButton, remoteButton } from '../vdrstate.js';
 import { field, checkbox, select } from '../forms.js';
+import { adminLogin } from '../session.js';
 import { loadProfile, loadChannels, loadVdrs, groupSort } from '../data.js';
 import { md5 } from '../lib/md5.js';
 import { getTheme, setTheme, accents } from '../theme.js';
@@ -23,9 +24,11 @@ const tabs = {
    profile:  { label: 'Profil', build: profileTab },
    vdrs:     { label: 'VDRs', right: rights.configEdit, build: vdrsTab },
    channels: { label: tr.pages.options.editChannels.replace(' bearbeiten', ''), right: rights.configEdit, build: channelsTab },
-   users:    { label: tr.pages.editUser.user, right: rights.configUsers, build: usersTab },
-   system:   { label: 'System', right: rights.configEdit, build: systemTab }
+   users:    { label: tr.pages.editUser.user, right: rights.configEdit, orAdmin: true, build: usersTab },
+   system:   { label: 'System', right: rights.configEdit, orAdmin: true, build: systemTab }
 };
+
+const isAdmin = () => hasRight(rights.admin);
 
 let cleanup = null;
 
@@ -41,7 +44,7 @@ catch (e) { /* no storage */ }
 export function render($content, params = {}) {
    destroy();
 
-   const avail = Object.keys(tabs).filter((k) => !tabs[k].right || hasRight(tabs[k].right));
+   const avail = Object.keys(tabs).filter((k) => !tabs[k].right || hasRight(tabs[k].right) || (tabs[k].orAdmin && isAdmin()));
    const id = [params.tab, lastTab].find((t) => avail.includes(t)) || avail[0];
 
    lastTab = id;            // the menu link has no tab -> back to the last selected one
@@ -111,6 +114,20 @@ function withHelp($el, topic) {
 const hfield = (label, $input, topic, cls) => withHelp(field(label, $input, cls), topic);
 
 const card = (title, ...content) => $('<section class="card settings-card">').append($('<h3>').text(title), ...content);
+
+// hint how to get the admin right, needed for users, rights and critical parameters
+
+function adminCard() {
+   const tra = tr.pages.admin;
+
+   return card(tra.label,
+      $('<p>').text(tra.needed),
+      state.profile.needLogin == 0
+         ? $('<div class="btn-row">').append($('<button type="button" class="btn">').append(icon('user'), $('<span>').text(tr.pages.login.adminLogin)).on('click', () => adminLogin()))
+         : null,
+      $('<p class="dim small">').append(document.createTextNode(tra.howTo + ' '), $('<code>').text('epghttpd -A <' + tr.pages.login.userName + '>')));
+}
+
 const stripHtml = (s) => $('<div>').html(s).text();
 
 // ---------------------------------------------------------------------------
@@ -545,7 +562,7 @@ function channelOrderTab($body, error, retry) {
 // users
 
 const rightList = [
-   ['config', 'umConfig'], ['configEdit', 'umConfigEdit'], ['configUsers', 'umConfigUsers'],
+   ['config', 'umConfig'], ['configEdit', 'umConfigEdit'], ['admin', 'umAdmin'],
    ['timer', 'umTimer'], ['timerEdit', 'umTimerEdit'], ['searchTimer', 'umSearchTimer'], ['searchTimerEdit', 'umSearchTimerEdit'],
    ['fsk', 'umFsk'], ['recordings', 'umRecordings'], ['recordingsEdit', 'umRecordingsEdit']
 ];
@@ -554,6 +571,11 @@ function usersTab($body) {
    const tru = tr.pages.editUser;
    const $list = $('<div class="user-list">');
    const $edit = $('<div class="user-edit">');
+
+   if (!isAdmin()) {
+      $body.append($('<div class="settings-grid settings-grid-1">').append(adminCard()));
+      return;
+   }
 
    $body.append($('<div class="users-layout">').append(
       $('<div>').append($list, $('<button type="button" class="btn">').append(icon('plus'), $('<span>').text(tru.add)).on('click', () => editUser(null))),
@@ -580,7 +602,7 @@ function usersTab($body) {
 
    function editUser(u) {
       const isNew = !u;
-      u ||= { user: '', active: 1, rights: state.login.rights };
+      u ||= { user: '', active: 1, rights: rights.timerEdit | rights.searchTimerEdit | rights.recordings };
 
       const $name = $('<input class="input" autocomplete="off">');
       const active = checkbox(tru.active, u.active == 1);
@@ -948,7 +970,9 @@ function systemTab($body) {
          catch (e) { this.checked = false; toastError(e); }
       });
 
-      if (needLogin)
+      if (needLogin?.admin && !isAdmin())
+         nl.$cb.prop('disabled', true);
+      else if (needLogin)
          controls.push({ p: needLogin, get: () => nl.$cb.prop('checked') ? '1' : '0' });
 
       // groups, order and titles from the language file, unknown parameters in a group at the end (by name)
@@ -963,7 +987,9 @@ function systemTab($body) {
          const v = p.value ?? p.default ?? '';
          let $ctl;
 
-         if (p.type === ptTime || p.readonly)
+         if (p.admin && !isAdmin())
+            $ctl = $('<input class="input" disabled>').val(v).attr('title', tr.pages.admin.needed);
+         else if (p.type === ptTime || p.readonly)
             $ctl = $('<span class="field-value">').text(p.type === ptTime && +v ? formatDateTime(+v) : v);
          else if (p.type === ptBool) {
             const cb = checkbox('', v == 1);
@@ -1021,6 +1047,7 @@ function systemTab($body) {
       }
 
       $body.append($('<div class="settings-grid settings-grid-1">').append(
+         isAdmin() ? null : adminCard(),
          card(tr.pages.login.label, withHelp(nl.$el, 'p_needLogin')),
          [...groups, others].filter((g) => g.$table.children().length).map((g) => card(g.label, g.$table))),
          saveBar(async () => {

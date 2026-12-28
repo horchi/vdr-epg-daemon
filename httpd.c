@@ -12,6 +12,7 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <poll.h>
+#include <termios.h>
 #include <fcntl.h>
 #include <chrono>
 
@@ -94,7 +95,7 @@ cEpgHttpd::UserRight cEpgHttpd::userrights[] =
 
    // data request
 
-   { "/data/users",             umConfig                 },
+   { "/data/users",             umAdmin                  },
    { "/data/channellist",       umConfigEdit             },
    { "/data/channelmap",        umConfigEdit             },
 
@@ -111,7 +112,7 @@ cEpgHttpd::UserRight cEpgHttpd::userrights[] =
    { "/data/save-timer",        umTimerEdit              },
    { "/data/save-searchtimer",  umSearchTimerEdit        },
    { "/data/search",            umSearchTimer            },
-   { "/data/save-users",        umConfigEdit             },
+   { "/data/save-users",        umAdmin                  },
    { "/data/delete-vdrs",       umConfigEdit             },
    { "/data/renamerecording",   umRecordingsEdit         },
    { "/data/deleterecording",   umRecordingsEdit         },
@@ -1522,6 +1523,16 @@ int cEpgHttpd::needLogin()
 }
 
 //***************************************************************************
+// Is Admin
+//  - independent of 'needLogin', without a session nobody is admin
+//***************************************************************************
+
+bool cEpgHttpd::isAdmin()
+{
+   return currentSession && hasUserMask(currentSession->rights, umAdmin);
+}
+
+//***************************************************************************
 // Has Rights
 //***************************************************************************
 
@@ -1532,7 +1543,16 @@ int cEpgHttpd::hasRights(const char* url, json_t* response, int& statusCode)
    statusCode = MHD_HTTP_OK;
 
    if (!needLogin())
-      return yes;
+   {
+      if (mask != umAdmin || isAdmin())
+         return yes;
+
+      // the admin right is needed even without 'needLogin', 401 only if a session is expired
+
+      statusCode = buildResponse(response, loginWithSession && !currentSession ? MHD_HTTP_UNAUTHORIZED : MHD_HTTP_FORBIDDEN,
+                                 "Rejecting '%s' request, admin login needed!", url);
+      return no;
+   }
 
    tell(eloDetail, "Checking rights of '%s' for user '%s' with%s session", url,
         currentSession ? currentSession->user.c_str() : "<null>",
@@ -1761,8 +1781,9 @@ int cEpgHttpd::performHttpGet(MHD_Connection* tcp, const char* inurl, MemoryStru
    std::string path = inurl;
 
    // never leave the directory of the web files (the url is already decoded)
+   //   a path without leading '/' (e.g. '../file') isn't valid at all
 
-   if ((path + "/").find("/../") != std::string::npos)
+   if (path.empty() || path[0] != '/' || (path + "/").find("/../") != std::string::npos)
    {
       tell(eloWarning, "Warning: Rejecting request of '%s'", inurl);
       return MHD_HTTP_NOT_FOUND;
@@ -2378,9 +2399,7 @@ int cEpgHttpd::wakeupVdr(const char* uuid)
 int cEpgHttpd::startVdr(const char* uuid, std::string& result)
 {
    char script[255+TB] {};
-   std::string name, ip;
-   char* command {};
-   char buf[256] {};
+   std::string name, ip, id;
 
    getParameter("epgd", "vdrStartScript", script);
 
@@ -2403,6 +2422,7 @@ int cEpgHttpd::startVdr(const char* uuid, std::string& result)
    {
       name = vdrDb->getStrValue("NAME");
       ip = vdrDb->getStrValue("IP");
+      id = vdrDb->getStrValue("UUID");
    }
 
    vdrDb->reset();
@@ -2413,29 +2433,9 @@ int cEpgHttpd::startVdr(const char* uuid, std::string& result)
       return fail;
    }
 
-   // the values come from the database -> no quotes inside
+   tell(eloInfo, "Starting VDR '%s' (%s) by '%s'", name.c_str(), ip.c_str(), script);
 
-   for (auto* v : { &name, &ip })
-      v->erase(std::remove(v->begin(), v->end(), '\''), v->end());
-
-   asprintf(&command, "%s '%s' '%s' '%s' 2>&1", script, name.c_str(), ip.c_str(), uuid);
-   tell(eloInfo, "Starting VDR '%s' by '%s'", name.c_str(), command);
-
-   FILE* fp = popen(command, "r");
-   free(command);
-
-   if (!fp)
-   {
-      result = "Start-Skript konnte nicht ausgeführt werden";
-      return fail;
-   }
-
-   result = "";
-
-   while (fgets(buf, sizeof(buf), fp))
-      result += buf;
-
-   int rc = pclose(fp);
+   int rc = runCommand({ script, name, ip, id }, &result);
 
    while (!result.empty() && isspace((unsigned char)result.back()))
       result.pop_back();
@@ -2620,6 +2620,143 @@ int cEpgHttpd::atConfigItem(const char* Name, const char* Value)
 }
 
 //***************************************************************************
+// Read Password
+//***************************************************************************
+
+static std::string readPassword(const char* prompt)
+{
+   termios saved {};
+   bool tty = tcgetattr(STDIN_FILENO, &saved) == 0;
+   std::string line;
+   int c;
+
+   if (tty)
+   {
+      termios noEcho = saved;
+      noEcho.c_lflag &= ~ECHO;
+      tcsetattr(STDIN_FILENO, TCSAFLUSH, &noEcho);
+      printf("%s: ", prompt);
+      fflush(stdout);
+   }
+
+   while ((c = getchar()) != EOF && c != '\n')
+      line += (char)c;
+
+   if (tty)
+   {
+      tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved);
+      printf("\n");
+   }
+
+   return line;
+}
+
+//***************************************************************************
+// Grant Admin (option -A)
+//  - unknown user: create it with all rights (ask for the password)
+//  - known user: add the admin right, activate it if necessary
+//  - only the users table is touched, the running epghttpd isn't affected
+//***************************************************************************
+
+int cEpgHttpd::grantAdmin(const char* user)
+{
+   // all rights the web interface knows
+
+   const unsigned int allRights = umNologin | umConfig | umConfigEdit | umAdmin
+      | umTimer | umTimerEdit | umSearchTimer | umSearchTimerEdit
+      | umFsk | umRecordings | umRecordingsEdit;
+
+   if (isEmpty(user) || user[0] == '-' || strlen(user) > 40)
+   {
+      printf("Error: Invalid user name\n");
+      return fail;
+   }
+
+   std::string dictPath = std::string(confDir) + "/epg.dat";
+
+   if (readConfig() != success || dbDict.in(dictPath.c_str()) != success)
+   {
+      printf("Error: Can't read the configuration in '%s'\n", confDir);
+      return fail;
+   }
+
+   cDbConnection::init();
+   cDbConnection::setEncoding(withutf8 ? "utf8": "latin1");
+   cDbConnection::setHost(EpgdConfig.dbHost);
+   cDbConnection::setPort(EpgdConfig.dbPort);
+   cDbConnection::setName(EpgdConfig.dbName);
+   cDbConnection::setUser(EpgdConfig.dbUser);
+   cDbConnection::setPass(EpgdConfig.dbPass);
+   cDbConnection::setConfPath(confDir);
+
+   connection = new cDbConnection();
+   userDb = new cDbTable(connection, "users");
+
+   int status = userDb->open();
+
+   if (status != success)
+      printf("Error: Can't open the table 'users', database running and epgd started at least once?\n");
+   else
+   {
+      userDb->clear();
+      userDb->setValue("USER", user);
+
+      if (userDb->find())
+      {
+         unsigned int rights = userDb->getIntValue("RIGHTS");
+         bool active = userDb->getIntValue("ACTIVE");
+
+         if (active && (rights & umAdmin))
+            printf("User '%s' already has the admin right, nothing to do\n", user);
+         else
+         {
+            userDb->setValue("RIGHTS", (long)(rights | umAdmin));
+            userDb->setValue("ACTIVE", yes);
+
+            if ((status = userDb->store()) == success)
+               printf("User '%s'%s%s, a new login is needed\n", user,
+                      rights & umAdmin ? "" : " got the admin right", active ? "" : " (activated)");
+         }
+      }
+      else
+      {
+         md5Buf key {};
+         std::string passwd = readPassword("Password of the new user");
+
+         if (passwd.empty() || passwd != readPassword("Repeat password"))
+         {
+            printf("Error: Password is empty or doesn't match, user not created\n");
+            status = fail;
+         }
+         else
+         {
+            createMd5((std::string(user) + passwd).c_str(), key);     // as done by the web interface
+
+            userDb->clear();
+            userDb->setValue("USER", user);
+            userDb->setValue("PASSWD", key);
+            userDb->setValue("ACTIVE", yes);
+            userDb->setValue("RIGHTS", (long)allRights);
+
+            if ((status = userDb->store()) == success)
+               printf("User '%s' created with all rights\n", user);
+         }
+      }
+
+      if (status != success)
+         printf("Error: User '%s' not stored\n", user);
+
+      userDb->reset();
+   }
+
+   delete userDb;      userDb = nullptr;
+   delete connection;  connection = nullptr;
+   cDbConnection::exit();
+
+   return status;
+}
+
+//***************************************************************************
 // Usage
 //***************************************************************************
 
@@ -2633,6 +2770,7 @@ void showUsage()
    printf("    -l <eloquence>  set eloquence\n");
    printf("    -i <pidfile>\n");
    printf("    -w <www-dir>    use web files in <www-dir> (default %s)\n", HTTPDIR);
+   printf("    -A <user>       grant the admin right to <user> and exit, a missing user is created with all rights\n");
 }
 
 //***************************************************************************
@@ -2643,6 +2781,7 @@ int main(int argc, char** argv)
 {
    cEpgHttpd* job;
    bool nofork {false};
+   const char* adminUser {};
    int logstdout = na;
    Eloquence _eloquence {eloNone};
 
@@ -2669,6 +2808,18 @@ int main(int argc, char** argv)
          case 'l': if (argv[i+1]) _eloquence = (Eloquence)atoi(argv[i+1]); break;
          case 'c': if (argv[i+1]) confDir = argv[++i];        break;
          case 'w': if (argv[i+1]) sstrcpy(EpgdConfig.httpPath, argv[++i], sizeof(EpgdConfig.httpPath)); break;
+         case 'A':
+         {
+            if (!argv[i+1])
+            {
+               showUsage();
+               return 1;
+            }
+
+            adminUser = argv[++i];
+            break;
+         }
+
          case 'i':
          {
             if (argv[i+1])
@@ -2691,6 +2842,18 @@ int main(int argc, char** argv)
    EpgdConfig.eloquence = _eloquence == eloNone ? (Eloquence)(eloError|eloWarning) : _eloquence;
    EpgdConfig.logName = "epghttpd";
    EpgdConfig.logFacility = Syslog::toCode("user");
+
+   if (adminUser)
+   {
+      if (logstdout == na)
+         EpgdConfig.logstdout = yes;
+
+      job = new cEpgHttpd;
+      int status = job->grantAdmin(adminUser);
+      delete job;
+
+      return status == success ? 0 : 1;
+   }
 
    // fork daemon
 

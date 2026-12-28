@@ -4,7 +4,7 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.47"
+#define _VERSION     "1.4.48"
 #define VERSION_DATE "28.12.2026"
 #define DB_API       9
 
@@ -16,6 +16,15 @@
 
 /*
  * ------------------------------------
+
+2026-12-28: version 1.4.48 (horchi)
+   - Added: webif, admin right for users, login requirement, scripts and directories (first admin by 'epghttpd -A <user>')
+   - Change: webif, right 'configure users' removed, replaced by the admin right
+   - Change: webif, common settings only with the right to edit the configuration (if login is required)
+   - Bugfix: epghttpd, commands could be executed by mail, wakeup and script settings
+   - Bugfix: epghttpd, files one level above the web directory could be read without login
+   - Bugfix: file names of the episode server were not checked
+   - Bugfix: epgd, crash if themoviedb is not reachable or the API key is wrong
 
 2026-12-28: version 1.4.47 (horchi)
    - Added: unique event ids over all EPG sources, assigned by epgd (plugins have to use getEventId())

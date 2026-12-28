@@ -110,7 +110,7 @@ function renderMenu() {
 
    const $user = $('.topbar .user').empty();
 
-   if (state.profile.needLogin == 1 && state.login.session)
+   if (state.login.session)
       $user.append($('<button type="button" class="btn btn-flat">').attr('title', tr.pages.login.logout)
          .append(icon('user'), $('<span>').text(state.login.user), icon('logout'))
          .on('click', async () => { if (await confirmBox('Wirklich abmelden?', tr.pages.login.logout)) logout(); }));

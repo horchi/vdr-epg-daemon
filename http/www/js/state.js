@@ -3,15 +3,15 @@
 export const rights = {         // user mask, see lib/epgservice.h
    config:           2,
    configEdit:       4 + 2,
-   configUsers:      8,
    timer:            64,
    timerEdit:        128 + 64,
    searchTimer:      256 + 64,
    searchTimerEdit:  512 + 256 + 128 + 64,
    fsk:              4096,
+   admin:            16384,
    recordings:       32768,
    recordingsEdit:   65536 + 32768,
-   all:              4294967295
+   all:              4294967295 - 16384      // without login, admin only by a login
 };
 
 export const profileDefaults = {

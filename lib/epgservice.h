@@ -138,7 +138,7 @@ enum UserMask
 
    umConfig          = 0x2,
    umConfigEdit      = 0x4,
-   umConfigUsers     = 0x8,
+   umFree7           = 0x8,      // formerly 'configure users', replaced by umAdmin
 
    umFree1           = 0x10,
    umFree2           = 0x20,
@@ -154,7 +154,7 @@ enum UserMask
    umFsk             = 0x1000,
 
    umFree5           = 0x2000,
-   umFree6           = 0x4000,
+   umAdmin           = 0x4000,   // users, rights and critical parameters, granted by 'epghttpd -A <user>'
 
    umRecordings      = 0x8000,
    umRecordingsEdit  = 0x10000,

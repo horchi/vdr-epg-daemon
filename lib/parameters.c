@@ -16,7 +16,7 @@
 
 cParameters::Parameter cParameters::parameters[] =
 {
-   // owner,     name,                             type,      default,                    regexp,           readonly,  visible
+   // owner,     name,                             type,      default,                    regexp,           readonly,  visible, admin
 
    // --------------------------------------------
    // epgd / epghttpd
@@ -56,16 +56,16 @@ cParameters::Parameter cParameters::parameters[] =
    { "epgd",     "logoUpperCase",                  ptBool,    "0",                        "^[01]$",               no,    yes },
    { "epgd",     "logoById",                       ptBool,    "0",                        "^[01]$",               no,    yes },
    { "epgd",     "logoSuffix",                     ptAscii,   "png",                      "^.{1,5}$",             no,    yes },
-   { "epgd",     "logoPath",                       ptAscii,   "",                         "^(/.{0,149})?$",       no,    yes },
+   { "epgd",     "logoPath",                       ptAscii,   "",                         "^(/.{0,149})?$",       no,    yes, yes },
    { "epgd",     "logoShowName",                   ptBool,    "1",                        "^[01]$",               no,    yes },
 
    // no blanks and special characters, plugins use the cache path in shell commands
 
-   { "epgd",     "cachePath",                      ptAscii,   "",                         "^(/[A-Za-z0-9_.+-][A-Za-z0-9_./+-]{0,148})?$", no, yes },
-   { "epgd",     "hlsPath",                        ptAscii,   "",                         "^(/[A-Za-z0-9_.+-][A-Za-z0-9_./+-]{0,148})?$", no, yes },
+   { "epgd",     "cachePath",                      ptAscii,   "",                         "^(/[A-Za-z0-9_.+-][A-Za-z0-9_./+-]{0,148})?$", no, yes, yes },
+   { "epgd",     "hlsPath",                        ptAscii,   "",                         "^(/[A-Za-z0-9_.+-][A-Za-z0-9_./+-]{0,148})?$", no, yes, yes },
 
-   { "epgd",     "mailScript",                     ptAscii,   BINDEST"/epgd-sendmail",    "^.{0,150}$",           no,    yes },
-   { "epgd",     "vdrStartScript",                 ptAscii,   "",                         "^.{0,150}$",           no,    yes },
+   { "epgd",     "mailScript",                     ptAscii,   BINDEST"/epgd-sendmail",    "^.{0,150}$",           no,    yes, yes },
+   { "epgd",     "vdrStartScript",                 ptAscii,   "",                         "^.{0,150}$",           no,    yes, yes },
 
    { "epgd",     "liveStreamUrl",                  ptAscii,   "",                         "^(https?://.{1,140})?$", no,  yes },
    { "epgd",     "streamEncoder",                  ptAscii,   "auto",                     "^(auto|vaapi|x264)$",  no,    yes },
@@ -94,7 +94,7 @@ cParameters::Parameter cParameters::parameters[] =
    // --------------------------------------------
    // webif
 
-   { "webif",    "needLogin",                      ptBool,    "0",                        "^[01]$",               no,    yes },
+   { "webif",    "needLogin",                      ptBool,    "0",                        "^[01]$",               no,    yes, yes },
 
    // --------------------------------------------
    // user
@@ -106,7 +106,7 @@ cParameters::Parameter cParameters::parameters[] =
    { "@",        "timerDefaultVDRuuid",            ptAscii,   "",                         "^.{0,150}$",           no,    yes },
    { "@",        "timerDefaultPriority",           ptAscii,   "",                         "^[0-9]{0,2}$",         no,    yes },   // ptAscii -> empty is 'not set', not 0
    { "@",        "timerDefaultLifetime",           ptAscii,   "",                         "^[0-9]{0,2}$",         no,    yes },
-   { "@",        "quickTimes",                     ptAscii,   "Jetzt=@Now~Nächste=@Next~PrimeTime=20:20~EarlyNight=!22:20~MidNight=!00:00~LateNight=!02:00~Tipp=@TagesTipps~Action=@Action",
+   { "@",        "quickTimes",                     ptAscii,   "Jetzt=@Now~Nächste=@Next~PrimeTime=20:20~EarlyNight=!22:20~MidNight=!00:00~LateNight=!02:00",
                                                                                     "^(~?[^=]+=!?(([0-1]?[0-9]|2[0-4]):[0-5]?[0-9]|@Now|@Next|@[A-Za-z0-9]*))*$",
                                                                                                                   no,    yes },
    { "@",        "startWithSched",                 ptBool,    "0",                        "^[01]$",               no,    yes },
@@ -205,6 +205,9 @@ int cParameters::exitDb()
 
 int cParameters::hasParameter(const char* owner, const char* name)
 {
+   if (!parametersDb)      // no database connection
+      return no;
+
    parametersDb->clear();
    parametersDb->setValue("OWNER", owner);
    parametersDb->setValue("NAME", name);
@@ -227,7 +230,7 @@ int cParameters::getParameter(const char* owner, const char* name, char* value)
    if (value)
       *value = 0;
 
-   if (!definition)
+   if (!definition || !parametersDb)      // unknown or no database connection
       return no;
 
    parametersDb->clear();
@@ -278,7 +281,7 @@ int cParameters::setParameter(const char* owner, const char* name, const char* v
 {
    Parameter* definition = getDefinition(owner, name);
 
-   if (!definition)
+   if (!definition || !parametersDb)      // unknown or no database connection
       return fail;
 
    if (!value)

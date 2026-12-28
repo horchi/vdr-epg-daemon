@@ -231,7 +231,7 @@ export default {
                 label: "Rechte",
                 umConfig: "Konfiguration lesen",
                 umConfigEdit: "Konfiguration ändern",
-                umConfigUsers: "Benutzer konfigurieren",
+                umAdmin: "Admin (Benutzer, Rechte, kritische Einstellungen)",
                 umTimer: "Timer lesen",
                 umTimerEdit: "Timer bearbeiten",
                 umSearchTimer: "Suchtimer lesen",
@@ -260,7 +260,14 @@ export default {
             logout: 'Abmelden',
             error: 'Fehler beim Anmelden!',
             logoutMessage: 'Du wurdest abgemeldet!',
-            needLogin: 'Login erforderlich'
+            needLogin: 'Login erforderlich',
+            adminLogin: 'Als Admin anmelden',
+            noAdmin: 'Der Benutzer hat kein Admin-Recht!'
+        },
+        admin: {
+            label: 'Admin',
+            needed: 'Benutzer, Rechte, Login-Pflicht, Skripte und Verzeichnisse kann nur ein Admin ändern.',
+            howTo: 'Das Admin-Recht vergibt ein anderer Admin oder auf dem Rechner des epghttpd der Befehl'
         },
         records: {
             refreshMessage: "Aufnahmelisten werden neu geladen, Seite lädt in $sec$ Sekunden neu",

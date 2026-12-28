@@ -1034,7 +1034,15 @@ int cEpgd::initDb()
       if (res == abrt)
          return res;
 
-      status += res;
+      // epgd works without the scrapers, retry later (see checkScrapers())
+
+      if (res != success)
+      {
+         if (!dbConnected())
+            return fail;
+
+         tell(eloWarning, "Warning: Init of the scrapers failed, retrying later");
+      }
    }
 
    // force initial check on start with empty tables
@@ -1708,6 +1716,7 @@ void cEpgd::loop()
    time_t lastTccCheckAt {0};
    time_t lastWakeupCheckAt {0};
    time_t lastChannelListCheckAt {0};
+   time_t lastScraperCheckAt {time(0)};
 
    shutdown = false;
 
@@ -1801,9 +1810,17 @@ void cEpgd::loop()
 
          // --------
 
+         // all 15 minutes retry the init of the scrapers if they are missing
+
+         if (!doShutDown() && lastScraperCheckAt < time(0) - 15*tmeSecondsPerMinute)
+         {
+            lastScraperCheckAt = time(0);
+            checkScrapers();
+         }
+
          // check all 30 seconds if new 'recordings' are in db
 
-         if (!doShutDown() && lastRecCheckAt < time(0) - 30 && nextUpdateAt > time(0) + 30 && EpgdConfig.scrapRecordings)
+         if (!doShutDown() && tvdbManager && lastRecCheckAt < time(0) - 30 && nextUpdateAt > time(0) + 30 && EpgdConfig.scrapRecordings)
          {
             lastRecCheckAt = time(0);
 
@@ -1964,6 +1981,7 @@ void cEpgd::loop()
       if (!doShutDown() && EpgdConfig.scrapEpg)
       {
          setState(Es::esBusyScraping);
+         checkScrapers();
 
          if (!doShutDown())
             if (scrapNewEvents() != success)    // scrap new events
@@ -2079,9 +2097,7 @@ void cEpgd::reloadSettings()
    if (needScrapers != (tvdbManager != nullptr) || apiKey != EpgdConfig.scrapMovieDbApiKey)
    {
       exitScrapers();
-
-      if (needScrapers && initScrapers() != success)
-         tell(eloWarning, "Warning: Init of the scrapers failed");
+      checkScrapers();
    }
 }
 
@@ -3061,7 +3077,23 @@ int cEpgd::processDay(int day, int fullupdate, Statistic* stat)
 }
 
 //***************************************************************************
+// Check Scrapers
+//  - (re)try the init if they are needed but not available,
+//    e.g. themoviedb was not reachable or the API key was wrong
+//***************************************************************************
+
+void cEpgd::checkScrapers()
+{
+   if (tvdbManager || !(EpgdConfig.scrapEpg || EpgdConfig.scrapRecordings))
+      return ;
+
+   if (initScrapers() != success)
+      tell(eloWarning, "Warning: Init of the scrapers failed, retrying later");
+}
+
+//***************************************************************************
 // Init Scrapers
+//  - all or nothing, on error none of the managers is left
 //***************************************************************************
 
 int cEpgd::initScrapers()
@@ -3073,13 +3105,14 @@ int cEpgd::initScrapers()
    if (tvdbManager->connectScraper() != success)
    {
       tell("Error while connecting tvdb scraper");
+      exitScrapers();
       return fail;
    }
 
    if ((status = tvdbManager->initDb(connection)) != success)
    {
-      tvdbManager->exitDb();
       tell("Error while connecting to series database");
+      exitScrapers();
       return status;
    }
 
@@ -3090,12 +3123,14 @@ int cEpgd::initScrapers()
    if (!movieDbManager->ConnectScraper())
    {
       tell("Error while connecting movieDb scraper");
+      exitScrapers();
       return fail;
    }
 
    if ((status = movieDbManager->ConnectDatabase(connection)) != success)
    {
       tell("Error while connecting to movies database");
+      exitScrapers();
       return status;
    }
 

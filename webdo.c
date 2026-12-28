@@ -2231,7 +2231,9 @@ int cEpgHttpd::doParameters(MHD_Connection* tcp, json_t* obj)
       if (!currentSession && needLg && strcasecmp(definition->name, "needLogin") != 0)
          continue;
 
-      if (currentSession && definition->owner[0] == '@')
+      // without 'needLogin' all share the profile '@', also a logged in admin
+
+      if (currentSession && needLg && definition->owner[0] == '@')
          owner = "@" + currentSession->user;
 
       json_object_set_new(oData, "owner", json_string(owner.c_str()));
@@ -2252,6 +2254,7 @@ int cEpgHttpd::doParameters(MHD_Connection* tcp, json_t* obj)
       json_object_set_new(oData, "default", json_string(definition->def));
       json_object_set_new(oData, "valexp", json_string(definition->regexp));
       json_object_set_new(oData, "readonly", json_integer(definition->readonly));
+      json_object_set_new(oData, "admin", json_integer(definition->admin));
 
       if (strcmp(definition->name, "eloquence") == 0)
       {
@@ -2690,9 +2693,7 @@ int cEpgHttpd::doSearch(json_t* jInData, json_t* response)
 
 int cEpgHttpd::doSendMail(json_t* jInData, json_t* response)
 {
-   char* command {};
    char mailScript[255+TB] {};
-   int res;
 
    const char* receiver = getStringFromJson(jInData, "receiver", "");
    const char* body = getStringFromJson(jInData, "body", "test mail");
@@ -2710,25 +2711,11 @@ int cEpgHttpd::doSendMail(json_t* jInData, json_t* response)
    if (!fileExists(mailScript))
       return buildResponse(response, MHD_HTTP_BAD_REQUEST, "File '%s' not found", mailScript);
 
-   // send HTML mail
+   if (isEmpty(receiver))
+      return buildResponse(response, MHD_HTTP_BAD_REQUEST, "Missing mail receiver");
 
-   tell(eloInfo, "Send mail '%s' with [%s] to '%s' (%s)", subject, body, receiver, mimeType);
-
-   asprintf(&command, "%s '%s' '%s' '%s' %s", mailScript,
-            subject, body, mimeType, receiver);
-
-   if ((res = system(command)) != 0)
-   {
-      if (res == -1)
-         return buildResponse(response, MHD_HTTP_BAD_REQUEST,
-                              "Error: Command '%s' failed, can't fork process, result was (%s)",
-                              command, strerror(errno));
-      else
-         return buildResponse(response, MHD_HTTP_BAD_REQUEST,
-                              "Error: Result of command '%s' was (%d)", command, res);
-   }
-
-   free(command);
+   if (sendMail(mimeType, receiver, subject, body) != success)
+      return buildResponse(response, MHD_HTTP_BAD_REQUEST, "Sending mail to '%s' failed - see log for details", receiver);
 
    return buildResponse(response, MHD_HTTP_OK, "done");
 }

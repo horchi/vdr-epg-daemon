@@ -434,6 +434,14 @@ int cEpgd::updateEpisodes()
          }
          case codeFileContent:
          {
+            // the names are used as file names
+
+            if (!cEpisodeFile::isValidName(fileName) || (_isLink && !cEpisodeFile::isValidName(linkName)))
+            {
+               tell(eloWarning, "Warning: Ignoring episode file with invalid name '%s' (%s)", fileName.c_str(), linkName.c_str());
+               break;
+            }
+
             if (_isLink)
             {
                files.Add(new cEpisodeFile(fileName, linkName));

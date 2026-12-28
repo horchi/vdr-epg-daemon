@@ -1330,6 +1330,11 @@ int cEpgHttpd::storeParameters(json_t* jInData, json_t* response)
 
    int length = json_array_size(parameters);
 
+   // the common parameters need the right to edit the configuration, the own parameters not
+   //   (checked once, 'needLogin' itself may be part of the request)
+
+   bool configEdit = !needLogin() || (currentSession && hasUserMask(currentSession->rights, (UserMask)(umConfigEdit|umAdmin)));
+
    for (int i = 0; i < length; ++i)
    {
       json_t* obj = json_array_get(parameters, i);
@@ -1340,6 +1345,33 @@ int cEpgHttpd::storeParameters(json_t* jInData, json_t* response)
 
       if (!isEmpty(owner) && !isEmpty(name))
       {
+         // critical parameters only by an admin, even without 'needLogin'
+
+         const Parameter* definition = getDefinition(owner, name);
+
+         if (definition && definition->admin && !isAdmin())
+         {
+            if (!currentSession && loginWithSession)      // session expired -> login again
+               return buildResponse(response, MHD_HTTP_UNAUTHORIZED, "Rejecting request, admin login needed!");
+
+            tell(eloWarning, "Warning: Modification of parameter '%s/%s' by user '%s' rejected, admin right needed",
+                 owner, name, currentSession ? currentSession->user.c_str() : "<null>");
+            json_array_append_new(oFails, json_integer(i));
+            failed++;
+
+            continue;
+         }
+
+         if (owner[0] != '@' && !configEdit)
+         {
+            tell(eloWarning, "Warning: Modification of parameter '%s/%s' by user '%s' rejected, insufficient rights",
+                 owner, name, currentSession ? currentSession->user.c_str() : "<null>");
+            json_array_append_new(oFails, json_integer(i));
+            failed++;
+
+            continue;
+         }
+
          // Owner "@" used for 'needLogin = no'
          // If owner "@...." check user to avoid edit parameter of others ...
 
@@ -1423,7 +1455,7 @@ int cEpgHttpd::storeUsers(json_t* jInData, json_t* response)
    if (!users && !json_is_array(users))
       return buildResponse(response, MHD_HTTP_NOT_FOUND, "Error: Got unexpected json object");
 
-   if (needLogin() && !currentSession)
+   if (!isAdmin())
       return buildResponse(response, MHD_HTTP_FORBIDDEN, "Rejecting request, "
                            "insufficient rights for user management!");
 
@@ -1461,10 +1493,51 @@ int cEpgHttpd::storeUsers(json_t* jInData, json_t* response)
             continue;
          }
 
-         if (state[0] == 'D')
+         // at least one active admin has to remain
+
+         const std::string sqlUser = connection->escapeSqlString(user);
+         bool remove = state[0] == 'D';
+
+         if (!insert && (remove || active == 0 || (rights != na && !(rights & umAdmin))))
+         {
+            int admins {0};
+            std::string where = "active = 1 and rights & " + std::to_string(umAdmin) + " and user != '" + sqlUser + "'";
+
+            if (userDb->countWhere(where.c_str(), admins) != success || !admins)
+            {
+               userDb->reset();
+               return buildResponse(response, MHD_HTTP_CONFLICT, "'%s' ist der letzte aktive Admin", user);
+            }
+         }
+
+         // running sessions of the user
+
+         for (auto it = sessions.begin(); it != sessions.end(); )
+         {
+            bool own = currentSession == &it->second;
+
+            if (strcasecmp(it->second.user.c_str(), user) != 0)
+               ++it;
+            else if (remove || active == 0 || (!isEmpty(passwd) && !own))
+            {
+               if (own)
+                  currentSession = 0;
+
+               it = sessions.erase(it);
+            }
+            else
+            {
+               if (rights != na)
+                  it->second.rights = rights;
+
+               ++it;
+            }
+         }
+
+         if (remove)
          {
             userDb->reset();
-            userDb->deleteWhere("user = '%s'", user);
+            userDb->deleteWhere("user = '%s'", sqlUser.c_str());
 
             continue;
          }
@@ -1478,12 +1551,7 @@ int cEpgHttpd::storeUsers(json_t* jInData, json_t* response)
             userDb->setValue("ACTIVE", active);
 
          if (rights != na)
-         {
-            if (!needLogin())
-               userDb->setValue("RIGHTS", rights);
-            else if (currentSession->rights)
-               userDb->setValue("RIGHTS", rights & currentSession->rights);
-         }
+            userDb->setValue("RIGHTS", rights);
 
          userDb->store();
          userDb->reset();

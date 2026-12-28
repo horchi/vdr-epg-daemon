@@ -9,6 +9,9 @@
 #include <sys/time.h>
 
 #include <sys/ioctl.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
+#include <fcntl.h>
 #include <net/if.h>
 #include <arpa/inet.h>
 
@@ -2216,4 +2219,111 @@ std::string getBacktrace(size_t steps)
    free(strings);
 
    return buffer;
+}
+
+//***************************************************************************
+// Close all file descriptors >= 'first' (in the child after fork)
+//   close_range() needs glibc >= 2.34 and kernel >= 5.9 (not on e.g. Ubuntu 20.04),
+//   fallback: close them one by one
+//***************************************************************************
+
+void closeFdsFrom(int first)
+{
+#ifdef SYS_close_range
+   if (syscall(SYS_close_range, first, ~0U, 0) == 0)
+      return;
+#endif
+
+   long maxFd = sysconf(_SC_OPEN_MAX);
+
+   if (maxFd < 0 || maxFd > 65536)
+      maxFd = 65536;
+
+   for (int fd = first; fd < maxFd; fd++)
+      close(fd);
+}
+
+//***************************************************************************
+// Run Command
+//  - without a shell, the arguments are passed as they are
+//  - returns the exit code of the command, -1 if it can't be started or got killed
+//  - output: stdout and stderr of the command
+//***************************************************************************
+
+int runCommand(const std::vector<std::string>& args, std::string* output)
+{
+   int fds[2] {-1, -1};
+   int status {0};
+   std::vector<char*> argv;
+
+   if (args.empty())
+      return -1;
+
+   for (const auto& a : args)
+      argv.push_back((char*)a.c_str());
+
+   argv.push_back(nullptr);
+
+   if (output)
+   {
+      output->clear();
+
+      if (pipe2(fds, O_CLOEXEC) != 0)
+         return -1;
+   }
+
+   pid_t pid = fork();
+
+   if (pid < 0)
+   {
+      if (output)
+      {
+         close(fds[0]);
+         close(fds[1]);
+      }
+
+      return -1;
+   }
+
+   if (pid == 0)
+   {
+      int devNull = open("/dev/null", O_RDONLY);
+
+      if (devNull >= 0)
+         dup2(devNull, STDIN_FILENO);
+
+      if (output)
+      {
+         dup2(fds[1], STDOUT_FILENO);
+         dup2(fds[1], STDERR_FILENO);
+      }
+
+      closeFdsFrom(3);
+      execvp(argv[0], argv.data());
+      _exit(127);
+   }
+
+   if (output)
+   {
+      char buf[256];
+      ssize_t n;
+
+      close(fds[1]);
+
+      while ((n = read(fds[0], buf, sizeof(buf))) > 0 || (n < 0 && errno == EINTR))
+      {
+         if (n > 0)
+            output->append(buf, n);
+      }
+
+      close(fds[0]);
+   }
+
+   while (waitpid(pid, &status, 0) < 0)
+   {
+      if (errno != EINTR)
+         return -1;
+   }
+
+   return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }

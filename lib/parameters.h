@@ -35,6 +35,7 @@ class cParameters
          const char* regexp;
          int readonly;
          int visible;
+         int admin {no};        // only changeable with the admin right
       };
 
       cParameters();

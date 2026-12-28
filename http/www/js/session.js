@@ -9,6 +9,10 @@ import tr from '../lang/de.js';
 
 const trl = tr.pages.login;
 const noLogin = { user: '', session: '', rights: 0 };
+const anonymous = { user: '', session: '', rights: rights.all };        // login not required
+
+const isAdmin = (login) => !!login && (login.rights & rights.admin) !== 0;
+const withAllRights = (login) => ({ ...login, rights: rights.all + rights.admin });
 
 // key storage: sessionStorage for this tab, localStorage if "always logged in"
 
@@ -51,8 +55,11 @@ async function loginWithKey(key) {
 // ensure a valid login; resolves when logged in (shows the login form if required)
 
 export async function ensureLogin() {
-   if (state.profile.needLogin == 0) {
-      setLogin({ user: '', session: '', rights: rights.all });
+   if (state.profile.needLogin == 0) {       // optional login as admin, see adminLogin()
+      const key = store.get();
+      const login = key ? await loginWithKey(key).catch(() => null) : null;
+
+      setLogin(isAdmin(login) ? withAllRights(login) : { ...anonymous });
       return true;
    }
 
@@ -72,14 +79,19 @@ export async function ensureLogin() {
    return showLoginForm();
 }
 
-function showLoginForm() {
-   $('body').addClass('login-only');         // hide the page as long as not logged in
+// login as admin if the login isn't required, resolves false if canceled
+
+export const adminLogin = () => showLoginForm(true);
+
+function showLoginForm(admin = false) {
+   if (!admin)
+      $('body').addClass('login-only');      // hide the page as long as not logged in
 
    return new Promise((resolve) => {
       const $form = $('<form class="form login-form">').append(
          $('<label>').text(trl.userName).append('<input name="user" autocomplete="username" required autofocus>'),
          $('<label>').text(trl.password).append('<input name="pass" type="password" autocomplete="current-password">'),
-         $('<label class="check">').append('<input name="always" type="checkbox">', $('<span>').text(trl.loggedAlwaysIn))
+         admin ? null : $('<label class="check">').append('<input name="always" type="checkbox">', $('<span>').text(trl.loggedAlwaysIn))
       );
 
       const submit = async ($dlg) => {
@@ -99,14 +111,19 @@ function showLoginForm() {
             return false;
          }
 
-         store.set(key, f.always.checked);
-         setLogin(login);
+         if (admin && !isAdmin(login)) {
+            toast(trl.noAdmin, { error: true });
+            return false;
+         }
+
+         store.set(key, !!f.always?.checked);
+         setLogin(admin ? withAllRights(login) : login);
          $dlg[0].close();
          resolve(true);
       };
 
       const $dlg = dialog({
-         title: trl.label, content: $form, cls: 'dlg-login', closable: false,
+         title: admin ? trl.adminLogin : trl.label, content: $form, cls: 'dlg-login', closable: admin, onClose: () => resolve(false),
          buttons: [{ text: trl.label, primary: true, click: ($d) => { submit($d); return false; } }]
       });
 
@@ -120,7 +137,7 @@ export async function logout() {
       await post('data/login', { key: '' }, { retry: false }).catch(() => {});
 
    store.clear();
-   setLogin({ ...noLogin });
+   setLogin(state.profile.needLogin == 0 ? { ...anonymous } : { ...noLogin });
    toast(trl.logoutMessage);
 }
 
@@ -129,9 +146,9 @@ export async function logout() {
 let pending = null;
 
 onUnauthorized(() => {
-   if (state.profile.needLogin == 0)
+   if (state.profile.needLogin == 0 && !state.login.session)
       return Promise.resolve(false);
 
    state.login.session = '';
-   return pending ??= ensureLogin().finally(() => { pending = null; });
+   return pending ??= ensureLogin().then((ok) => ok && !!state.login.session).finally(() => { pending = null; });
 });

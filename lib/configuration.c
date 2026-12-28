@@ -5,6 +5,9 @@
  *
  */
 
+#include <algorithm>
+#include <regex>
+
 #include "configuration.h"
 
 time_t cSystemNotification::lastWatchdogAt = time(0);
@@ -195,41 +198,93 @@ int cSystemNotification::getWatchdogState(int minInterval)
 //***************************************************************************
 
 //***************************************************************************
+// Mail Receivers
+//  - only plain addresses (or local users), the mail command would e.g. execute
+//    '|command', write to '/file' and take '-x' as option
+//  - returns them comma separated
+//***************************************************************************
+
+static std::string mailReceivers(const char* receivers)
+{
+   static const std::regex address("[A-Za-z0-9_][A-Za-z0-9._%+-]*(@[A-Za-z0-9][A-Za-z0-9.-]*)?");
+
+   std::string list = notNull(receivers, "");
+   std::string result;
+
+   std::replace_if(list.begin(), list.end(), [](unsigned char c) { return isspace(c) || c == ';'; }, ',');
+
+   for (const auto& r : split(list, ','))
+   {
+      if (r.empty())
+         continue;
+
+      if (r.length() > 254 || !std::regex_match(r, address))
+      {
+         tell(eloWarning, "Warning: Ignoring invalid mail receiver '%s'", r.c_str());
+         continue;
+      }
+
+      result += (result.empty() ? "" : ",") + r;
+   }
+
+   return result;
+}
+
+//***************************************************************************
 // Send Mail
 //***************************************************************************
 
 int cFrame::sendMail(const char* mimeType, const char* receivers,
                      const char* subject, const char* body)
 {
-   int res;
-   char* command = 0;
-   char mailScript[255+TB] = "";
-   std::string mailBody;
+   static const std::regex mimeExp("[A-Za-z0-9.+-]{1,60}/[A-Za-z0-9.+-]{1,60}");
+
+   char mailScript[255+TB] {};
 
    getParameter("epgd", "mailScript", mailScript);
 
    if (isEmpty(mailScript) || isEmpty(receivers))
       return done;
 
-   // ' Zeichen maskieren sonst knallt es beim Versenden
+   std::string to = mailReceivers(receivers);
 
-   mailBody = strReplace("\"", "'", body);
-   // mailBody = strReplace("!", "", mailBody);
+   if (to.empty())
+      return fail;
 
-   tell(eloInfo, "Send mail '%s' with [%s] to '%s' (%s)", subject, body, receivers, mimeType);
+   std::string type = notNull(mimeType, "");
 
-   asprintf(&command, "%s \"%s\" \"%s\" \"%s\" %s", mailScript,
-            subject, mailBody.c_str(), mimeType, receivers);
+   if (!std::regex_match(type, mimeExp))
+      type = "text/plain";
 
-   if ((res = system(command)) != 0)
+   // no line breaks in the header
+
+   std::string subj = notNull(subject, "");
+   std::replace_if(subj.begin(), subj.end(), [](unsigned char c) { return iscntrl(c); }, ' ');
+
+   // some mail commands execute lines starting with '~' (tilde escapes)
+
+   std::string text = notNull(body, "");
+
+   for (size_t pos = 0; pos != std::string::npos && pos < text.length(); )
    {
-      if (res == -1)
-         tell("Error: Command '%s' failed, can't fork process, result was (%s)", command, strerror(errno));
-      else
-         tell("Error: Result of command '%s' was (%d)", mailScript, res);
+      if (text[pos] == '~')
+         text.insert(pos, " ");
+
+      pos = text.find_first_of("\r\n", pos);
+
+      if (pos != std::string::npos)
+         pos++;
    }
 
-   free(command);
+   tell(eloInfo, "Send mail '%s' with [%s] to '%s' (%s)", subj.c_str(), text.c_str(), to.c_str(), type.c_str());
+
+   int res = runCommand({ mailScript, subj, text, type, to });
+
+   if (res != 0)
+   {
+      tell("Error: Result of command '%s' was (%d)", mailScript, res);
+      return fail;
+   }
 
    return success;
 }

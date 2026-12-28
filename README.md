@@ -27,6 +27,7 @@ conjunction with this software is allowed.
 - [epgd Update](#epgd-update)
 - [Starting epgd and init scripts](#starting-epgd-and-init-scripts)
 - [epgd Configuration](#epgd-configuration)
+- [Access from outside / login](#access-from-outside--login)
 - [Central channel list](#central-channel-list)
 - [Streaming in the browser (recordings and live TV)](#streaming-in-the-browser-recordings-and-live-tv)
 - [Hints / Pitfalls](#hints--pitfalls)
@@ -339,6 +340,32 @@ interface (*Einstellungen → System*), by default it is `channellogos` below th
 
 If you are using some kind of pattern driven logfile parsing software like logchecker you may want to use
 `./contrib/epgd.ignore`.
+
+## Access from outside / login
+
+**Important:** the login of the web interface (`needLogin`) is switched off by default. Without it, everyone who can reach
+the port of epghttpd (default 9999) has access to timers, recordings and most of the settings. This is only acceptable in a trusted
+home network.
+
+Users and their rights, the login requirement, the scripts (mail, start of a VDR) and the directories can only be changed
+by a user with the admin right, even if the login is switched off. Create the first admin on the host of the epghttpd:
+
+```sh
+epghttpd -c /etc/epgd -A <user>
+```
+
+An existing user gets the admin right (password and other rights are kept, an inactive user is activated), a missing user is
+created with all rights. Nothing else is changed and no daemon is started. Users already logged in have to login again.
+
+Before you make the service accessible from outside (port forwarding, reverse proxy, ...):
+
+- Create an admin (see above) and the other users (*Einstellungen → Benutzer*) with strong passwords and switch on *Login erforderlich*
+  (*Einstellungen → System*)
+- Grant the right to edit the configuration only to users you trust completely
+- Use an encrypted connection (`HttpTls = 1` in the `epgd.conf` with `server.key` and `server.pem` in the config
+  directory, or a reverse proxy with https), otherwise the login is transferred in plain text
+
+Safer than a port forwarding is the access by a VPN.
 
 ## Central channel list
 

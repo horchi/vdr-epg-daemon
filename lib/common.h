@@ -348,6 +348,8 @@ std::string getStringBefore(std::string str, const char* begin);
 
 int folderExists(const char* path);
 int fileExists(const char* path);
+void closeFdsFrom(int first);
+int runCommand(const std::vector<std::string>& args, std::string* output = nullptr);
 int fileSize(const char* path);
 time_t fileModTime(const char* path);
 int createLink(const char* link, const char* dest, int force);
