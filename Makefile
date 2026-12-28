@@ -44,16 +44,23 @@ ifdef SYSD_NOTIFY
 endif
 
 # object files
+#   the objects of the main folder are created in $(OBJDIR), together with their dependency files (*.d)
 
-OBJS += main.o update.o plugin.o epgdconfig.o channelmap.o channelmapfile.o series.o svdrpclient.o episode.o
-OBJS += tvdbmanager.o moviedbmanager.o
+OBJDIR = obj
+
+MAINOBJS += main.o update.o plugin.o epgdconfig.o channelmap.o channelmapfile.o series.o svdrpclient.o episode.o
+MAINOBJS += tvdbmanager.o moviedbmanager.o
+
+OBJS += $(addprefix $(OBJDIR)/,$(MAINOBJS))
 
 OBJS += lib/fuzzy.o scraper/tvdbscraper/tvdbscraper.o scraper/tvdbscraper/tvdbv4.o
 OBJS += scraper/tvdbscraper/tvdbseries.o
 OBJS += scraper/moviedbscraper/themoviedbscraper.o scraper/moviedbscraper/moviedbmovie.o
 OBJS += scraper/moviedbscraper/moviedbactor.o
 
-HTTPOBJS += epgdconfig.o channelmapfile.o webstore.o webdo.o webstream.o webremote.o webtools.o httpd.o svdrpclient.o
+MAINHTTPOBJS += epgdconfig.o channelmapfile.o webstore.o webdo.o webstream.o webremote.o webtools.o httpd.o svdrpclient.o
+
+HTTPOBJS += $(addprefix $(OBJDIR)/,$(MAINHTTPOBJS))
 
 # rules:
 
@@ -83,11 +90,19 @@ $(TARGET) : $(HLIBDEP) $(OBJS)
 $(HTTPTARGET) : $(HLIBDEP) $(HTTPOBJS)
 	$(CC) -rdynamic $(HTTPOBJS) $(HTTPLIBS) -o $@
 
+$(OBJDIR)/%.o: %.c | $(OBJDIR)
+	@echo Compile "$(*F)" ..
+	$(doCompile) -MMD -MP -o $@ $<
+
+$(OBJDIR):
+	@mkdir -p $@
+
 lv:
 	(cd epglv && $(MAKE))
 
 clean: clean-plugins
-	@-rm -f $(OBJS) $(HTTPOBJS) core* *~ */*~ *.so
+	@-rm -rf $(OBJDIR)
+	@-rm -f $(OBJS) core* *~ */*~ *.so
 	@-rm -f scraper/moviedbscraper/*~ scraper/moviedbscraper/*~ scraper/tvdbscraper/*~
 	(cd epglv; $(MAKE) clean)
 	rm -f $(TARGET) $(ARCHIVE).tgz
@@ -147,35 +162,22 @@ cppcd:
 # dependencies
 #--------------------------------------------------------
 
-HEADER = lib/db.h lib/common.h lib/config.h lib/parameters.h epgd.h epgdconfig.h series.h svdrpclient.h tvdbmanager.h moviedbmanager.h lib/curl.h HISTORY.h
+# main folder: created by the compiler (-MMD)
 
-channelmap.o	 :  channelmap.c  	 $(HEADER) channelmapfile.h
-channelmapfile.o : channelmapfile.c channelmapfile.h lib/common.h
-episode.o		 :  episode.c     	 $(HEADER)
+-include $(wildcard $(OBJDIR)/*.d)
 
-main.o			 :  main.c        	 $(HEADER)
-series.o		    :  series.c      	 $(HEADER) series.h
-svdrpclient.o   :  svdrpclient.c 	 $(HEADER) svdrpclient.h
-update.o        :  update.c      	 $(HEADER)
-plugin.o        :  plugin.c      	 $(HEADER)
-epgdconfig.o    :  epgdconfig.c  	 $(HEADER) Make.config
-httpd.o         :  httpd.c       	 $(HEADER) httpd.h channelmapfile.h
-webstore.o      :  webstore.c    	 $(HEADER) httpd.h channelmapfile.h
-webdo.o         :  webdo.c       	 $(HEADER) httpd.h channelmapfile.h
-webtools.o      :  webtools.c    	 $(HEADER) httpd.h channelmapfile.h
-webstream.o     :  webstream.c   	 $(HEADER) httpd.h channelmapfile.h
-webremote.o     :  webremote.c   	 $(HEADER) httpd.h channelmapfile.h
+$(OBJDIR)/epgdconfig.o : Make.config
+
+# scraper
 
 SCRHEADER = lib/curl.h epgdconfig.h
 
-tvdbmanager.o                                 : $(SCRHEADER) tvdbmanager.h tvdbmanager.c lib/epgservice.h lib/epgservice.c lib/db.h lib/db.c
-moviedbmanager.o                              : $(SCRHEADER) moviedbmanager.h moviedbmanager.c lib/epgservice.h lib/epgservice.c lib/db.h lib/db.c
 scraper/tvdbscraper/tvdbv4.o                  : $(SCRHEADER) scraper/tvdbscraper/tvdbv4.c scraper/tvdbscraper/tvdbv4.h
 scraper/tvdbscraper/tvdbscraper.o             : $(SCRHEADER) scraper/tvdbscraper/tvdbscraper.h scraper/tvdbscraper/tvdbscraper.c scraper/tvdbscraper/tvdbseries.h
 scraper/tvdbscraper/tvdbseries.o              : $(SCRHEADER) scraper/tvdbscraper/tvdbseries.h scraper/tvdbscraper/tvdbseries.c
 scraper/moviedbscraper/themoviedbscraper.o    : $(SCRHEADER) scraper/moviedbscraper/themoviedbscraper.h scraper/moviedbscraper/themoviedbscraper.c scraper/moviedbscraper/moviedbmovie.h scraper/moviedbscraper/moviedbactor.h
 scraper/moviedbscraper/moviedbmovie.o         : $(SCRHEADER) scraper/moviedbscraper/moviedbmovie.h scraper/moviedbscraper/moviedbmovie.c scraper/moviedbscraper/moviedbactor.h lib/fuzzy.h
-scraper/moviedbscraper/moviedbactors.o        : $(SCRHEADER) scraper/moviedbscraper/moviedbactor.h scraper/moviedbscraper/moviedbactor.c
+scraper/moviedbscraper/moviedbactor.o         : $(SCRHEADER) scraper/moviedbscraper/moviedbactor.h scraper/moviedbscraper/moviedbactor.c
 lib/fuzzy.o                                   : lib/fuzzy.h lib/fuzzy.c
 
 # ------------------------------------------------------
