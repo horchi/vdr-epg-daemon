@@ -61,6 +61,7 @@ cMovieDBManager::cMovieDBManager()
 
 cMovieDBManager::~cMovieDBManager()
 {
+   delete updateEvent;
    delete movieDbScraper;
    delete tMovies;
    delete tMoviesActor;
@@ -93,6 +94,21 @@ int cMovieDBManager::ConnectDatabase(cDbConnection *conn) {
     tRecordingList = new cDbTable(connection, "recordinglist");
     if ((status = tRecordingList->open()) != success)
         return status;
+
+    // update events set scrsp = ?, scrmovieid = ?
+    //   where eventid = ? and channelid = ?      (the eventid is unique only per channel)
+
+    updateEvent = new cDbStatement(tEvents);
+    updateEvent->build("update %s set ", tEvents->TableName());
+    updateEvent->bind("SCRSP", cDBS::bndIn | cDBS::bndSet);
+    updateEvent->bind("SCRMOVIEID", cDBS::bndIn | cDBS::bndSet, ", ");
+    updateEvent->build(" where ");
+    updateEvent->bind("EVENTID", cDBS::bndIn | cDBS::bndSet);
+    updateEvent->bind("CHANNELID", cDBS::bndIn | cDBS::bndSet, " and ");
+
+    if ((status = updateEvent->prepare()) != success)
+        return status;
+
     return success;
 }
 
@@ -107,6 +123,7 @@ bool cMovieDBManager::GetMoviesFromEPG(vector<sMovieResult> *result) {
     cDbStatement *selectMovies = new cDbStatement(tEvents);
     selectMovies->build("select ");
     selectMovies->bind("EventId", cDBS::bndOut);
+    selectMovies->bind("ChannelId", cDBS::bndOut, ", ");
     selectMovies->bind("Title", cDBS::bndOut, ", ");
     selectMovies->bind("Year", cDBS::bndOut, ", ");
     selectMovies->bind("ScrSp", cDBS::bndOut, ", ");
@@ -122,6 +139,7 @@ bool cMovieDBManager::GetMoviesFromEPG(vector<sMovieResult> *result) {
     for (int found = selectMovies->find(); found; found = selectMovies->fetch()) {
        sMovieResult res;
         res.eventId = tEvents->getBigintValue("EventId");
+        res.channelId = tEvents->getStrValue("ChannelId");
         res.title = tEvents->getStrValue("Title");
         res.year = tEvents->getStrValue("Year") ? tEvents->getStrValue("Year") : "";
         res.lastScraped = tEvents->getIntValue("ScrSp");
@@ -167,7 +185,7 @@ void cMovieDBManager::ProcessMovie(sMovieResult mov) {
     }
     alreadyScraped.insert(pair<string, int>(mov.title, movieID));
     //updating event with movie data
-    UpdateEvent(mov.eventId, movieID);
+    UpdateEvent(mov.eventId, mov.channelId.c_str(), movieID);
 }
 
 int cMovieDBManager::LoadMovieFromDB(const std::string& title)
@@ -195,16 +213,15 @@ int cMovieDBManager::LoadMovieFromDB(const std::string& title)
     return movieID;
 }
 
-void cMovieDBManager::UpdateEvent(tEventId eventID, int movieID)
+void cMovieDBManager::UpdateEvent(tEventId eventID, const char* channelID, int movieID)
 {
-   stringstream upd;
-   upd << "update " << tEvents->TableName();
-   upd << " set scrsp = " << time(0);
-   upd << ", scrmovieid = " << movieID;
-   upd << " where eventid = " << eventID;
-   cDbStatement updStmt(connection, upd.str().c_str());
-   updStmt.prepare();
-   updStmt.execute();
+   tEvents->clear();
+   tEvents->setBigintValue("EVENTID", eventID);
+   tEvents->setValue("CHANNELID", channelID);
+   tEvents->setValue("SCRSP", time(0));
+   tEvents->setValue("SCRMOVIEID", movieID);
+
+   updateEvent->execute();
 }
 
 void cMovieDBManager::SaveMovie(cMovieDbMovie *movie) {

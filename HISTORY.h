@@ -4,7 +4,7 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.43"
+#define _VERSION     "1.4.44"
 #define VERSION_DATE "28.12.2026"
 #define DB_API       9
 
@@ -16,6 +16,9 @@
 
 /*
  * ------------------------------------
+
+2026-12-28: version 1.4.44 (horchi)
+   - Bugfix: movie scraper, wrong movie data and posters at events with the same id on other channels (haidi50hk78)
 
 2026-12-28: version 1.4.43 (horchi)
    - Added: webif, default priority and lifetime for new timers and search timers (MINIXJR)

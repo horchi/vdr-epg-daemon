@@ -147,7 +147,7 @@ cppcd:
 # dependencies
 #--------------------------------------------------------
 
-HEADER = lib/db.h lib/common.h lib/config.h lib/parameters.h epgd.h epgdconfig.h series.h svdrpclient.h lib/curl.h HISTORY.h
+HEADER = lib/db.h lib/common.h lib/config.h lib/parameters.h epgd.h epgdconfig.h series.h svdrpclient.h tvdbmanager.h moviedbmanager.h lib/curl.h HISTORY.h
 
 channelmap.o	 :  channelmap.c  	 $(HEADER) channelmapfile.h
 channelmapfile.o : channelmapfile.c channelmapfile.h lib/common.h

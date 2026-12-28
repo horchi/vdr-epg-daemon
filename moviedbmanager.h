@@ -22,6 +22,7 @@
 struct sMovieResult
 {
     tEventId eventId {0};
+    std::string channelId;
     std::string title;
     std::string year;
     int lastScraped {0};
@@ -45,6 +46,7 @@ private:
     cDbTable* tMovieMedia {};
     cDbTable* tEvents {};
     cDbTable* tRecordingList {};
+    cDbStatement* updateEvent {};
 
     enum mediaType
     {
@@ -56,7 +58,7 @@ private:
     };
 
     int LoadMovieFromDB(const std::string& title);
-    void UpdateEvent(tEventId eventID, int movieID);
+    void UpdateEvent(tEventId eventID, const char* channelID, int movieID);
     void SaveMovie(cMovieDbMovie *movie);
     void SaveMovieBasics(cMovieDbMovie *movie);
     void SaveMovieMedia(cMovieDbMovie *movie);
