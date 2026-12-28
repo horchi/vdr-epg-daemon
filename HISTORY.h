@@ -4,7 +4,7 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.45"
+#define _VERSION     "1.4.46"
 #define VERSION_DATE "28.12.2026"
 #define DB_API       9
 
@@ -16,6 +16,9 @@
 
 /*
  * ------------------------------------
+
+2026-12-28: version 1.4.46 (horchi)
+   - Added: webif, tolerated interruption of a recording by a restart of the VDR (epg2vdr >= 1.2.36)
 
 2026-12-28: version 1.4.45 (horchi)
    - Change: build, automatic make dependencies, object files of the main folder moved to obj

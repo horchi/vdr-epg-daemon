@@ -656,6 +656,14 @@ export const sections = [
             Sendung lief schon), die Länge ab Timerbeginn geprüft – die Aufnahme gilt dann meist als unvollständig.
             Ausgeschaltet zählt bei solchen Timern nur die Zeit ab dem Aufnahmestart.</p>
          </div>
+         <div id="h_p_recMaxInterruption" class="help-param">
+            <h5>Tolerierte Unterbrechung einer Aufnahme</h5>
+            <p>Wird der VDR während einer Aufnahme beendet (oder stürzt er ab) und setzt sie nach dem Neustart fort, fehlt
+            ein Stück. Ist die Lücke länger als diese Zeit in Sekunden, gilt die Aufnahme als fehlgeschlagen, auch wenn sie
+            insgesamt lang genug ist – Suchtimer können die Sendung dann erneut aufnehmen. Bei einer kürzeren Lücke
+            entscheidet nur der aufgenommene Anteil. Mit 0 wird keine Lücke von einer Sekunde oder mehr toleriert.
+            Standard: 60. Benötigt epg2vdr ab Version 1.2.36.</p>
+         </div>
          <div id="h_p_logo" class="help-param">
             <h5>Kanallogos</h5>
             <p>Die Logos liegen im angegebenen <i>Verzeichnis</i> auf dem epgd-Host (absoluter Pfad), ohne Angabe im
