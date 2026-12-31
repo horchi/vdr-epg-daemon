@@ -22,7 +22,7 @@ typedef unsigned long long tEventId;
 
 enum EpgServiceMisc
 {
-   sizeMaxParameterValue = 150   // should match the field size in parameters table
+   sizeMaxParameterValue = 500   // should match the field size in parameters table
 };
 
 enum FieldFilter

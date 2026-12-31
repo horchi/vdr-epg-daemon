@@ -1425,7 +1425,7 @@ int cEpgd::checkProcedure(const char* name, cDBS::ProcType type, cDbProcedure* f
    if (p->created())
    {
       char md5[100+TB] {};
-      getParameter("epgd", param, md5);
+      getParameter("epgd", param, md5, sizeof(md5));
 
       if (strcmp(md5, (const char*)md5New) != 0)          // drop if changed
          p->drop();
@@ -1473,7 +1473,7 @@ int cEpgd::checkView(const char* name, const char* file)
       if (view.exist())
       {
          char md5[100+TB] {};
-         getParameter("epgd", param, md5);
+         getParameter("epgd", param, md5, sizeof(md5));
 
          if (strcmp(md5, (const char*)md5New) != 0)          // drop if changed
             view.drop();
@@ -2010,8 +2010,8 @@ void cEpgd::loop()
 
 void cEpgd::loadEloquence()
 {
-   char elo[255+TB] {};
-   getParameter("epgd", "eloquence", elo);
+   char elo[sizeMaxParameterValue+TB] {};
+   getParameter("epgd", "eloquence", elo, sizeof(elo));
    EpgdConfig.eloquence = Elo::stringToEloquence(elo);
 
    if (EpgdConfig.argEloquence != (Eloquence)na)
@@ -2033,7 +2033,7 @@ void cEpgd::loadCachePath()
    static const std::string confPath {EpgdConfig.cachePath};    // as set by the epgd.conf
 
    char value[sizeMaxParameterValue+TB] {};
-   getParameter("epgd", "cachePath", value);
+   getParameter("epgd", "cachePath", value, sizeof(value));
 
    std::string path = isEmpty(value) ? confPath : value;
 
@@ -2059,7 +2059,7 @@ bool cEpgd::loadUpdateAt()
    int minute {0};
    int at {na};
 
-   getParameter("epgd", "updateAt", value);
+   getParameter("epgd", "updateAt", value, sizeof(value));
 
    if (sscanf(value, "%d:%d", &hour, &minute) == 2)
       at = hour * 60 + minute;
@@ -3667,7 +3667,7 @@ int cEpgd::sendTccTestMail()
          {
             tell(eloDetail, "TCC: found (%ld) '%s'", (*li).id, (*li).file.c_str());
 
-            sprintf(buf,
+            snprintf(buf, sizeof(buf),
                     "<tr>"
                     "<td style=\"text-align:left;vertical-align:top;white-space:nowrap;padding:3px 2px;\"><div>%s</div></td>"
                     "<td style=\"text-align:left;vertical-align:top;white-space:nowrap;padding:3px 2px;\"><div>%s</div></td>"
@@ -3812,16 +3812,16 @@ int cEpgd::message(int level, char type, const char* title, const char* format, 
 
    for (int found = selectWebUsers->find(); found; found = selectWebUsers->fetch())
    {
-      char receiver[255+TB] {};
+      char receiver[sizeMaxParameterValue+TB] {};
       char typesToMail[10+TB] {};
       const char* owner = parameterDb->getStrValue("OWNER");
 
-      getParameter(owner, "messageMailTypes", typesToMail);
+      getParameter(owner, "messageMailTypes", typesToMail, sizeof(typesToMail));
 
       if (!strchr(typesToMail, type))
          continue;
 
-      getParameter(owner, "mailReceiver", receiver);
+      getParameter(owner, "mailReceiver", receiver, sizeof(receiver));
 
       if (isEmpty(receiver))
          tell(eloDetail, "Info: No mail receiver for user '%s', can't send mail", owner+1);

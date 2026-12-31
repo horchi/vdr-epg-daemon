@@ -483,7 +483,7 @@ size_t cCurl::WriteHeaderCallback(char* ptr, size_t size, size_t nmemb, void* da
    {
       // add to Header to map
 
-      std::string header(ptr);
+      std::string header(ptr, realsize);      // not null terminated
       std::size_t pos = header.find(": ");
 
       if(pos != std::string::npos)
@@ -499,7 +499,7 @@ size_t cCurl::WriteHeaderCallback(char* ptr, size_t size, size_t nmemb, void* da
 
          const char* attribute = "Content-disposition: ";
 
-         if ((p = strcasestr((char*)ptr, attribute)))
+         if ((p = strcasestr(header.data(), attribute)))
          {
             if ((p = strcasestr(p, "filename=")))
             {
@@ -510,7 +510,7 @@ size_t cCurl::WriteHeaderCallback(char* ptr, size_t size, size_t nmemb, void* da
                if (*p == '"')
                   p++;
 
-               sprintf(mem->name, "%s", p);
+               snprintf(mem->name, sizeof(mem->name), "%s", p);
 
                if ((p = strchr(mem->name, '\n')))
                   *p = 0;
@@ -531,9 +531,9 @@ size_t cCurl::WriteHeaderCallback(char* ptr, size_t size, size_t nmemb, void* da
       {
          const char* attribute = "Content-Length: ";
 
-         if ((p = strcasestr((char*)ptr, attribute)))
+         if ((p = strcasestr(header.data(), attribute)))
          {
-            sprintf(mem->tag, "%s", p+strlen(attribute));
+            snprintf(mem->tag, sizeof(mem->tag), "%s", p+strlen(attribute));
 
             if ((p = strchr(mem->tag, '\n')))
                *p = 0;

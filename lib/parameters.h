@@ -44,7 +44,8 @@ class cParameters
       int exitDb();
 
       int hasParameter(const char* owner, const char* name);
-      int getParameter(const char* owner, const char* name, char* value = 0);
+      int getParameter(const char* owner, const char* name)   { return getParameter(owner, name, nullptr, 0); }
+      int getParameter(const char* owner, const char* name, char* value, size_t size);   // size of the buffer
       int getParameter(const char* owner, const char* name, long int& value);
       int setParameter(const char* owner, const char* name, const char* value);
       int setParameter(const char* owner, const char* name, long int value);

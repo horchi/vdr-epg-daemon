@@ -82,7 +82,7 @@ cParameters::Parameter cParameters::parameters[] =
 
    { "epgd",     "maxEventTime",                   ptTime,    "0",                        "^[0-9]{1,20}$",        yes,   yes },
    { "epgd",     "minEventTime",                   ptTime,    "0",                        "^[0-9]{1,20}$",        yes,   yes },
-   { "epgd",     "eloquence",                      ptBitMask, "Error,Warning",            "",                      no,   yes },
+   { "epgd",     "eloquence",                      ptBitMask, "Error,Warning",            "^[A-Za-z, ]{0,250}$",   no,   yes },
 
    { "epgd",     "md5",                            ptAscii,   "",                         "^.{0,150}$",           yes,   no  },
 
@@ -222,10 +222,13 @@ int cParameters::hasParameter(const char* owner, const char* name)
 // Get String Parameter
 //***************************************************************************
 
-int cParameters::getParameter(const char* owner, const char* name, char* value)
+int cParameters::getParameter(const char* owner, const char* name, char* value, size_t size)
 {
    int found;
    Parameter* definition = getDefinition(owner, name);
+
+   if (!size)
+      value = nullptr;
 
    if (value)
       *value = 0;
@@ -239,14 +242,14 @@ int cParameters::getParameter(const char* owner, const char* name, char* value)
 
    if ((found = parametersDb->find()))
    {
-      if (value)
-         sprintf(value, "%s", parametersDb->getStrValue("Value"));
+      if (value && snprintf(value, size, "%s", parametersDb->getStrValue("Value")) >= (int)size)
+         tell(eloWarning, "Warning: Value of parameter '%s/%s' is too long, truncated to %zu bytes", owner, name, size-1);
    }
    else if (value && definition->def)
    {
-      sprintf(value, "%s", definition->def);
+      snprintf(value, size, "%s", definition->def);
       found = yes;
-      setParameter(owner, name, value);
+      setParameter(owner, name, definition->def);
    }
 
    parametersDb->reset();
@@ -263,7 +266,7 @@ int cParameters::getParameter(const char* owner, const char* name, long int& val
    char txt[100] {};
    int found;
 
-   found = getParameter(owner, name, txt);
+   found = getParameter(owner, name, txt, sizeof(txt));
 
    if (!isEmpty(txt))
       value = atol(txt);

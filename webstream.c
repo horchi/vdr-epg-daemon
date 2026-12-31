@@ -157,13 +157,13 @@ struct StreamEncoding
 static StreamEncoding streamEncoding(cEpgHttpd* httpd)
 {
    StreamEncoding enc;
-   char value[100+TB] {};
+   char value[sizeMaxParameterValue+TB] {};
    long int maxHeight {0};
 
-   httpd->getParameter("epgd", "streamEncoder", value);
+   httpd->getParameter("epgd", "streamEncoder", value, sizeof(value));
    std::string mode = isEmpty(value) ? "auto" : value;
 
-   if (httpd->getParameter("epgd", "streamX264Preset", value) && !isEmpty(value))
+   if (httpd->getParameter("epgd", "streamX264Preset", value, sizeof(value)) && !isEmpty(value))
       enc.preset = value;
 
    httpd->getParameter("epgd", "streamMaxHeight", maxHeight);
@@ -641,7 +641,7 @@ void cEpgHttpd::loadHlsPath()
    static std::string cleaned;
    char value[sizeMaxParameterValue+TB] {};
 
-   getParameter("epgd", "hlsPath", value);
+   getParameter("epgd", "hlsPath", value, sizeof(value));
 
    std::string path = isEmpty(value) ? hlsPathDefault : value;
 

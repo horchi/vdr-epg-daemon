@@ -565,6 +565,14 @@ int cSvdrpClient::send(const char* cmd, int reconnect)
    if (!cmd)
       return false;
 
+   // exactly one command, a line break would start another one
+
+   if (strpbrk(cmd, "\r\n"))
+   {
+      tell("Error: SVDRPCL: Rejecting command with line break '%s'", cmd);
+      return false;
+   }
+
    if (reconnect && !file.IsOpen())
       open();
 

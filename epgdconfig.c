@@ -104,8 +104,8 @@ void cEpgdConfig::loadParameters(cParameters* parameters, bool import)
          continue;     // keep the actual setting
       }
 
-      char value[500+TB] {};
-      parameters->getParameter("epgd", p.name, value);
+      char value[sizeMaxParameterValue+TB] {};
+      parameters->getParameter("epgd", p.name, value, sizeof(value));
 
       if (p.number)
          *p.number = atoi(value);

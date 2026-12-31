@@ -9,6 +9,7 @@
 #include <regex>
 
 #include "configuration.h"
+#include "epgservice.h"
 
 time_t cSystemNotification::lastWatchdogAt = time(0);
 const char* cSystemNotification::pidfile = "";
@@ -239,9 +240,9 @@ int cFrame::sendMail(const char* mimeType, const char* receivers,
 {
    static const std::regex mimeExp("[A-Za-z0-9.+-]{1,60}/[A-Za-z0-9.+-]{1,60}");
 
-   char mailScript[255+TB] {};
+   char mailScript[sizeMaxParameterValue+TB] {};
 
-   getParameter("epgd", "mailScript", mailScript);
+   getParameter("epgd", "mailScript", mailScript, sizeof(mailScript));
 
    if (isEmpty(mailScript) || isEmpty(receivers))
       return done;

@@ -4,7 +4,7 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.49"
+#define _VERSION     "1.4.50"
 #define VERSION_DATE "31.12.2026"
 #define DB_API       9
 
@@ -16,6 +16,15 @@
 
 /*
  * ------------------------------------
+
+2026-12-31: version 1.4.50 (horchi)
+   - Change: webif, log level by '/data/debug' only with the right to edit the configuration (if login is required)
+   - Bugfix: epghttpd, own SVDRP commands could be sent to the VDR by channelswitch and hitkey
+   - Bugfix: epghttpd, crash on requests with long parameters or without id
+   - Bugfix: epghttpd, user list could be read without admin right
+   - Bugfix: epghttpd, messages were not sent by mail to the users
+   - Bugfix: epgd, epghttpd, crash on too long parameter values
+   - Bugfix: crash on too long header lines of a download
 
 2026-12-31: version 1.4.49 (horchi)
    - Added: script epgd-backup, backup of the tables and the configuration

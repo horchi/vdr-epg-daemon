@@ -608,7 +608,7 @@ std::string cEpgHttpd::getLogoDir()
 {
    char logoPath[sizeMaxParameterValue+TB] {};
 
-   getParameter("epgd", "logoPath", logoPath);
+   getParameter("epgd", "logoPath", logoPath, sizeof(logoPath));
 
    if (isEmpty(logoPath))
       return std::string(EpgdConfig.httpPath) + "/channellogos";
@@ -673,7 +673,7 @@ int cEpgHttpd::doChannelLogo(MHD_Connection* tcp, json_t* obj, MemoryStruct* dat
 
    getParameter("epgd", "logoUpperCase", logoUpper);
    getParameter("epgd", "logoById", logoById);
-   getParameter("epgd", "logoSuffix", logoSuffix);
+   getParameter("epgd", "logoSuffix", logoSuffix, sizeof(logoSuffix));
 
    std::string logoDir = getLogoDir();
 
@@ -771,7 +771,7 @@ int cEpgHttpd::doChannelLogoInfo(MHD_Connection* tcp, json_t* obj)
 
    getParameter("epgd", "logoUpperCase", logoUpper);
    getParameter("epgd", "logoById", logoById);
-   getParameter("epgd", "logoSuffix", logoSuffix);
+   getParameter("epgd", "logoSuffix", logoSuffix, sizeof(logoSuffix));
 
    std::string name = getChannelName(id);
    std::string dir = getLogoDir();
@@ -1217,7 +1217,7 @@ int cEpgHttpd::doVdrs(MHD_Connection* tcp, json_t* obj)
    int all = getIntParameter(tcp, "all", 0);       // 1 -> all rows of the table (not only the ones shared in web)
    int probe = getIntParameter(tcp, "probe", 0);   // 1 -> 'hoststate' of the not attached VDRs
    std::vector<HostProbe> probes;
-   char script[255+TB] {};
+   char script[sizeMaxParameterValue+TB] {};
 
    vdrDb->clear();
 
@@ -1267,7 +1267,7 @@ int cEpgHttpd::doVdrs(MHD_Connection* tcp, json_t* obj)
    getParameter("epgd", "channelListVersion", listVersion);
    json_object_set_new(obj, "channellistversion", json_integer(listVersion));
 
-   getParameter("epgd", "vdrStartScript", script);
+   getParameter("epgd", "vdrStartScript", script, sizeof(script));
    json_object_set_new(obj, "vdrstart", json_integer(!isEmpty(script)));
    json_object_set_new(obj, "vdrs", oVdrs);
 
@@ -1452,7 +1452,7 @@ int cEpgHttpd::doChannelMap(MHD_Connection* tcp, json_t* obj)
    // the channel lists of the providers, stored by the epgd
 
    char cachePath[sizeMaxParameterValue+TB] {};
-   getParameter("epgd", "cachePath", cachePath);
+   getParameter("epgd", "cachePath", cachePath, sizeof(cachePath));
 
    json_t* oNames = json_array();
    json_t* oProviders = json_object();
@@ -1487,7 +1487,7 @@ int cEpgHttpd::doProxy(MHD_Connection* tcp, json_t* obj, MemoryStruct* data)
 {
    // 'GET' parameters
 
-   const char* typeId = getStrParameter(tcp, "id");
+   const char* typeId = getStrParameter(tcp, "id", "");
    char* url {};
    int size {0};
    int statusCode {MHD_HTTP_OK};
@@ -2693,7 +2693,7 @@ int cEpgHttpd::doSearch(json_t* jInData, json_t* response)
 
 int cEpgHttpd::doSendMail(json_t* jInData, json_t* response)
 {
-   char mailScript[255+TB] {};
+   char mailScript[sizeMaxParameterValue+TB] {};
 
    const char* receiver = getStringFromJson(jInData, "receiver", "");
    const char* body = getStringFromJson(jInData, "body", "test mail");
@@ -2703,7 +2703,7 @@ int cEpgHttpd::doSendMail(json_t* jInData, json_t* response)
    if (isEmpty(mimeType))
       mimeType = "text/plain";
 
-   getParameter("epgd", "mailScript", mailScript);
+   getParameter("epgd", "mailScript", mailScript, sizeof(mailScript));
 
    if (isEmpty(mailScript))
       return buildResponse(response, MHD_HTTP_BAD_REQUEST, "Missing mailScript in configuration");
