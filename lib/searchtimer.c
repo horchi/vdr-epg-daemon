@@ -20,6 +20,7 @@ int cSearchTimer::searchField[] =
    sfTitle,
    sfFolge,
    sfDescription,
+   sfActor,
    0
 };
 
@@ -27,7 +28,8 @@ const char* cSearchTimer::searchFieldName[] =
 {
    "TITLE",
    "SHORTTEXT",
-   "COMPLONGDESCRIPTION",
+   "LONGDESCRIPTION",
+   "ACTOR",
    0
 };
 
@@ -520,7 +522,7 @@ cDbStatement* cSearchTimer::prepareSearchStatement(cDbRow* searchTimer)
       select->build(")");
    }
 
-   // expression1/searchfields1 (only used for search of event 'Wiederholungen' by COMPLONGDESCRIPTION)
+   // expression1/searchfields1 (optional second expression)
 
    if (!isEmpty(expression1) && strcmp(expression1, "%") != 0 && strcmp(expression1, "%%") != 0 && searchfields1)
    {

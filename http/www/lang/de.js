@@ -247,7 +247,7 @@ export default {
             searchExpression: "Suchausdruck",
             caseSensitive: "Klein-/Großschreibung",
             searchModes: ["exakte Übereinstimmung", "regulärer Ausdruck", "Muster", "enthalten in", "PCRE Ausdruck"],
-            searchFields: ["Titel", "Kurztext", "Beschreibung"],
+            searchFields: ["Titel", "Kurztext", "Beschreibung", "Darsteller"],
             repeatFields: ["Titel", "Kurztext"],
             empty: "Leider nichts gefunden.",
             matchdensity: "Treffergenauigkeit"

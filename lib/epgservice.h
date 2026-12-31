@@ -50,7 +50,8 @@ enum SearchFields
    sfNone               = 0,  // off
    sfTitle              = 1,
    sfFolge              = 2,
-   sfDescription        = 4
+   sfDescription        = 4,
+   sfActor              = 8
 };
 
 enum SearchMode

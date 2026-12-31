@@ -4,7 +4,7 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.50"
+#define _VERSION     "1.4.51"
 #define VERSION_DATE "31.12.2026"
 #define DB_API       9
 
@@ -16,6 +16,10 @@
 
 /*
  * ------------------------------------
+
+2026-12-31: version 1.4.51 (horchi)
+   - Added: webif, search and search timer by actor
+   - Bugfix: search in the description found nothing if the expression contains blanks or special characters
 
 2026-12-31: version 1.4.50 (horchi)
    - Change: webif, log level by '/data/debug' only with the right to edit the configuration (if login is required)

@@ -320,7 +320,7 @@ export const sections = [
          <i>Als Suchtimer anlegen</i> macht daraus einen Aufnahme-Suchtimer.</p>
          <div id="h_sExpr">
             <h4>Suchausdruck und Suchmodus</h4>
-            <p>Der Begriff wird – je nach Auswahl – im Titel, Kurztext und/oder in der Beschreibung gesucht:</p>
+            <p>Der Begriff wird – je nach Auswahl – im Titel, Kurztext, in der Beschreibung und/oder bei den Darstellern gesucht:</p>
             <ul>
                <li><b>exakte Übereinstimmung</b> – das Feld muss genau dem Begriff entsprechen.</li>
                <li><b>regulärer Ausdruck</b> – regulärer Ausdruck der Datenbank (SQL <code>REGEXP</code>), z.B. <code>^Tatort</code>.</li>
