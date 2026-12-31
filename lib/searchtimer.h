@@ -45,7 +45,7 @@ class cSearchTimer
       int getSearchMatches(cDbRow* searchTimer, json_t* obj, int start = 0, int max = na, int hideDone = no);
       int getDoneFor(cDbRow* searchTimer, cDbRow* useevent, json_t* obj);
       int checkTimerConflicts(std::string& mailBody);
-      int getUsedTransponderAt(time_t lStartTime, time_t lEndTime, std::string& mailBody);
+      int getUsedTransponderAt(time_t lStartTime, time_t lEndTime, std::string& mailPart, std::string& timerIds);
 
    private:
 
@@ -54,13 +54,15 @@ class cSearchTimer
          long id;
          int begin;
          int end;
+         time_t startTime;
+         time_t endTime;
+         std::string transponder;
          std::string channel;
          std::string file;
       };
 
       struct cTccTransponder
       {
-         int count;
          std::list<cTccTimerData> timers;
       };
 

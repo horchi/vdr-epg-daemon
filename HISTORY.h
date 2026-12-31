@@ -4,7 +4,7 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.51"
+#define _VERSION     "1.4.52"
 #define VERSION_DATE "31.12.2026"
 #define DB_API       9
 
@@ -16,6 +16,9 @@
 
 /*
  * ------------------------------------
+
+2026-12-31: version 1.4.52 (horchi)
+   - Bugfix: epgd, false and repeated timer conflict messages
 
 2026-12-31: version 1.4.51 (horchi)
    - Added: webif, search and search timer by actor

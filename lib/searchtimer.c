@@ -289,11 +289,13 @@ int cSearchTimer::initDb()
    status += selectConflictingTimers->prepare();
 */
 
+   // all timers of the VDR which overlap the given time range (start < ? and end > ?)
+   //
    // select * from timers
    //  where state in ('P','R')
    //        and active = 1
-   //        and day + starttime div 100 * 60 * 60 + starttime % 100 * 60 >= ?
-   //        and day + starttime div 100 * 60 * 60 + starttime % 100 * 60 <= ?
+   //        and day + starttime div 100 * 60 * 60 + starttime % 100 * 60 < ?
+   //        and day + endtime div 100 * 60 * 60 + endtime % 100 * 60 + if(endtime < starttime, 86400, 0) > ?
    //        and vdruuid = ?
 
    selectConflictingTimers = new cDbStatement(timerDb);
@@ -303,8 +305,8 @@ int cSearchTimer::initDb()
    selectConflictingTimers->build(" from %s where %s in ('P','R')",
                                   timerDb->TableName(), timerDb->getField("STATE")->getDbName());
    selectConflictingTimers->build(" and active = 1");
-   selectConflictingTimers->bindText("day + starttime div 100 * 60 * 60 + starttime % 100 * 60", &startValue, ">=", " and ");
-   selectConflictingTimers->bindText("day + starttime div 100 * 60 * 60 + starttime % 100 * 60", &endValue, "<=", " and ");
+   selectConflictingTimers->bindText("day + starttime div 100 * 60 * 60 + starttime % 100 * 60", &endValue, "<", " and ");
+   selectConflictingTimers->bindText("day + endtime div 100 * 60 * 60 + endtime % 100 * 60 + if(endtime < starttime, 86400, 0)", &startValue, ">", " and ");
    selectConflictingTimers->bind("VDRUUID", cDBS::bndIn | cDBS::bndSet, " and ");
 
    status += selectConflictingTimers->prepare();
@@ -1852,6 +1854,7 @@ int cSearchTimer::modifyCreateTimer(cDbRow* timerRow, int& newid, int createRetr
 int cSearchTimer::checkTimerConflicts(std::string& mailBody)
 {
    int conflicts = 0;
+   std::set<std::string> reported;   // conflicts (timer ids) already reported by this run
 
    tell(eloSearch, "TCC: Starting timer conflict check");
    mailBody = "";
@@ -1889,16 +1892,42 @@ int cSearchTimer::checkTimerConflicts(std::string& mailBody)
 
       // check for conflicts
 
+      // getUsedTransponderAt() overwrites the row of timerDb, remember the checked timer
+
+      const long timerId = timerDb->getIntValue("ID");
+      const std::string vdrUuid = timerDb->getStrValue("VDRUUID");
+      const std::string file = timerDb->getStrValue("FILE");
+
       std::string mailPart;
-      int tunerCount = getUsedTransponderAt(lStartTime, lEndTime, mailPart);
+      std::string timerIds;
+      int tunerCount = getUsedTransponderAt(lStartTime, lEndTime, mailPart, timerIds);
 
       if (tunerCount > vdrDb->getIntValue("TUNERCOUNT"))
       {
+         // mark the checked timer
+
+         timerDb->clear();
+         timerDb->setValue("ID", timerId);
+         timerDb->setValue("VDRUUID", vdrUuid.c_str());
+
+         if (timerDb->find())
+         {
+            timerDb->setValue("TCCMAILCNT", timerDb->getIntValue("TCCMAILCNT") + 1);
+            timerDb->update();
+         }
+
+         timerDb->reset();
+
+         // the same conflict is found by each of the involved timers, report it only once
+
+         if (!reported.insert(timerIds).second)
+            continue;
+
          conflicts++;
 
          tell(eloSearch, "TCC: Timer (%ld) '%s' conflict at '%s - %s' needed %d transponders on '%s'",
-              timerDb->getIntValue("ID"),
-              timerDb->getStrValue("FILE"),
+              timerId,
+              file.c_str(),
               l2pTime(lStartTime).c_str(),
               l2pTime(lEndTime).c_str(),
               tunerCount,
@@ -1917,16 +1946,13 @@ int cSearchTimer::checkTimerConflicts(std::string& mailBody)
          mailBody +=
                        "</tbody>";
 
-         timerDb->setValue("TCCMAILCNT", timerDb->getIntValue("TCCMAILCNT") + 1);
-         timerDb->update();
-
          // #TODO - reject autotimer ... ?
          // rejectTimer(timerDb->getRow());
       }
 
       else if (tunerCount <= 0)  // DEBUG-tell - to be removed?
          tell(eloSearch, "TCC: Fatal got 0 used transponders for timer (%ld) between %s (%ld) and %s (%ld)",
-              timerDb->getIntValue("ID"),
+              timerId,
               l2pTime(lStartTime).c_str(), lStartTime,
               l2pTime(lEndTime).c_str(), lEndTime);
    }
@@ -1940,9 +1966,11 @@ int cSearchTimer::checkTimerConflicts(std::string& mailBody)
 
 //***************************************************************************
 // Get Used Transponder At
+//   - returns the maximum number of transponders used at the same time
+//     within the time range, mailPart and timerIds contain the timers at this time
 //***************************************************************************
 
-int cSearchTimer::getUsedTransponderAt(time_t lStartTime, time_t lEndTime, std::string& mailPart)
+int cSearchTimer::getUsedTransponderAt(time_t lStartTime, time_t lEndTime, std::string& mailPart, std::string& timerIds)
 {
    if (checkConnection() != success)
       return fail;
@@ -1950,8 +1978,7 @@ int cSearchTimer::getUsedTransponderAt(time_t lStartTime, time_t lEndTime, std::
    startValue.setValue(lStartTime);
    endValue.setValue(lEndTime);
 
-   std::map<std::string, cTccTransponder> transponders;
-   std::map<std::string, cTccTransponder>::iterator it;
+   std::list<cTccTimerData> timers;   // all timers which overlap the time range
 
    for (int f = selectConflictingTimers->find(); f; f = selectConflictingTimers->fetch())
    {
@@ -1971,18 +1998,54 @@ int cSearchTimer::getUsedTransponderAt(time_t lStartTime, time_t lEndTime, std::
       if (endpos == std::string::npos)
          continue;
 
-      transponder = transponder.substr(0, endpos);  // build transponder name
-      transponders[transponder].count++;
-
+      timer.transponder = transponder.substr(0, endpos);  // build transponder name
       timer.id = timerDb->getIntValue("ID");
       timer.file = timerDb->getStrValue("FILE");
       timer.begin = timerDb->getIntValue("STARTTIME");
       timer.end = timerDb->getIntValue("ENDTIME");
       timer.channel = channelName;
-      transponders[transponder].timers.push_back(timer);
+
+      const time_t day = timerDb->getIntValue("DAY");
+
+      timer.startTime = day + timer.begin / 100 * tmeSecondsPerHour + timer.begin % 100 * tmeSecondsPerMinute;
+      timer.endTime = day + timer.end / 100 * tmeSecondsPerHour + timer.end % 100 * tmeSecondsPerMinute;
+
+      if (timer.end < timer.begin)
+         timer.endTime += tmeSecondsPerDay;
+
+      timers.push_back(timer);
    }
 
    selectConflictingTimers->freeResult();
+
+   // the usage only increases when a timer starts, so it's sufficient to check these times
+
+   std::map<std::string, cTccTransponder> transponders;
+   std::map<std::string, cTccTransponder>::iterator it;
+
+   for (const auto& t : timers)
+   {
+      const time_t at = std::max(t.startTime, lStartTime);
+      std::map<std::string, cTccTransponder> used;
+
+      for (const auto& timer : timers)
+      {
+         if (timer.startTime <= at && timer.endTime > at)
+            used[timer.transponder].timers.push_back(timer);
+      }
+
+      if (used.size() > transponders.size())
+         transponders = used;
+   }
+
+   std::set<long> ids;
+
+   for (const auto& t : transponders)
+      for (const auto& timer : t.second.timers)
+         ids.insert(timer.id);
+
+   for (const auto& id : ids)
+      timerIds += std::to_string(id) + ",";
 
    for (it = transponders.begin(); it != transponders.end(); it++)
    {
