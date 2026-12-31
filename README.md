@@ -25,6 +25,7 @@ conjunction with this software is allowed.
 - [MariaDB Setup](#mariadb-setup)
 - [epgd Installation](#epgd-installation)
 - [epgd Update](#epgd-update)
+- [Backup](#backup)
 - [Starting epgd and init scripts](#starting-epgd-and-init-scripts)
 - [epgd Configuration](#epgd-configuration)
 - [Access from outside / login](#access-from-outside--login)
@@ -286,6 +287,24 @@ If the DB-API version changed (see `HISTORY.h`) all VDRs need the matching versi
 refuse the database (no EPG and no timers) until they are updated. epgd 1.4.33 needs epg2vdr >= 1.2.29.
 
 Databases of an epgd older than 1.3.1 have to be migrated by epgd 1.4.32 first, start it once before the update.
+
+## Backup
+
+```
+epgd-backup [-a] [-d] [<directory>]
+```
+
+The backup is written to `<directory>` (default: the current directory), with `-d` into a sub directory per day
+(`<directory>/YYYYMMDD`). The table dumps are placed in `dumps/`, beside them `config.tgz` with `/etc/epgd`.
+By default only the tables with user data are saved (parameters, users, timers, search timers, central channel list),
+all others are filled again by epgd and the VDRs. With `-a` all tables are saved.
+The database login can be changed by the environment variables `EPGDB`, `EPGDB_USER` and `MYSQL_PWD`.
+
+Restore a table (stop epgd and epghttpd before):
+
+```
+zcat dumps/users-dump.sql.gz | mysql -u epg2vdr -p epg2vdr
+```
 
 ## Starting epgd and init scripts
 

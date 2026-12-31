@@ -15,6 +15,10 @@ Erste Spalte 'Backend', Zweite Spalte 'Frontend'
 ++ WEBIF Dialog zum bearbeiten der Aufnahmen (Name, Genre, Category, Serien-Titel, User-ScrapIDs)
    Bearbeitung auch in Gruppen also mit einem Dialog für alle ausgewählten, für ganze Folgen einer Serie oder Staffel
     -> klären, wie man das zu den Aufzeichnungen auf der Platte ausrollt
+   Aufräumen der Tabellen im epgd (cleanup in update.c), wird bisher nie gemacht:
+    - recordinglist: Zeilen mit STATE 'D' löschen, wenn seit 30 Tagen unverändert (epg2vdr markiert gelöschte Aufnahmen nur)
+    - recordingimages: Bilder älter 30 Tage löschen, zu denen es keine Zeile in recordinglist mehr gibt (IMGID)
+    - klären: Einträge von dauerhaft entfernten VDRs mit eigenem Aufnahmeverzeichnis und FSK Aufnahmen gleicht kein anderer VDR ab
 
 ++ Dialog zur Scrap-Zuordnung einer Aufnahme im WEBIF (Film/Serie/Episode suchen bzw. ID eingeben)
    epghttpd setzt SCRINFOMOVIEID/SCRINFOSERIESID/SCRINFOEPISODEID und SCRNEW = 1 in recordinglist, epgd scrapt neu

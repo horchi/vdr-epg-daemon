@@ -1,0 +1,107 @@
+#!/bin/bash
+
+set -o pipefail
+
+MYSQL_PWD=${MYSQL_PWD:-epg}
+export MYSQL_PWD
+
+EPGDB=${EPGDB:-epg2vdr}
+EPGDB_USER=${EPGDB_USER:-epg2vdr}
+
+CONF_DIR="/etc/epgd"
+RESULT=0
+PER_DAY=0
+ALL=0
+
+# tables which can't be restored by download, all others are filled by epgd and the VDRs
+
+TABLES="parameters users searchtimers timers timersdone channellist"
+
+usage()
+{
+   echo "Usage: `basename $0` [-a] [-d] [-h] [<directory>]"
+   echo "   <directory>  target directory of the backup (default: current directory)"
+   echo "   -a           backup all tables (default: only tables with user data)"
+   echo "   -d           backup into a sub directory per day (<directory>/YYYYMMDD)"
+   echo "   -h, --help   show this help"
+   echo "Database login by environment: EPGDB, EPGDB_USER, MYSQL_PWD"
+}
+
+if [ "$1" == "--help" ]; then
+   usage
+   exit 0
+fi
+
+while getopts "adh" opt; do
+   case ${opt} in
+      a) ALL=1 ;;
+      d) PER_DAY=1 ;;
+      h) usage; exit 0 ;;
+      *) usage >&2; exit 1 ;;
+   esac
+done
+
+shift $((OPTIND - 1))
+
+if [ $# -gt 1 ]; then
+   usage >&2
+   exit 1
+fi
+
+BACKUP_DIR="${1:-`pwd`}"
+
+if [ ${PER_DAY} -eq 1 ]; then
+   BACKUP_DIR="${BACKUP_DIR}/`date +%Y%m%d`"
+fi
+
+DUMP_DIR="${BACKUP_DIR}/dumps"
+
+# the backup contains the users and the TLS key, don't create it readable for others
+
+umask 077
+
+if ! mkdir -p "${DUMP_DIR}"; then
+   echo "Error: Can't create directory '${DUMP_DIR}'" >&2
+   exit 1
+fi
+
+echo "backup to '${BACKUP_DIR}'"
+
+if [ ${ALL} -eq 1 ]; then
+   TABLES=`mysql -N -u "${EPGDB_USER}" -D "${EPGDB}" -e "show full tables where table_type = 'BASE TABLE'" | cut -f1`
+
+   if [ $? -ne 0 ] || [ -z "${TABLES}" ]; then
+      echo "Error: Can't get table list, skipping database backup" >&2
+      TABLES=""
+      RESULT=1
+   fi
+fi
+
+for table in ${TABLES}; do
+   echo "backup table ${table}"
+
+   DUMP="${DUMP_DIR}/${table}-dump.sql.gz"
+
+   # keep the previous dump until the new one is complete
+
+   if mysqldump --opt --single-transaction --no-tablespaces -u "${EPGDB_USER}" "${EPGDB}" ${table} | gzip > "${DUMP}.tmp"; then
+      mv -f "${DUMP}.tmp" "${DUMP}" || RESULT=1
+   else
+      echo "Error: Backup of table ${table} failed" >&2
+      rm -f "${DUMP}.tmp"
+      RESULT=1
+   fi
+done
+
+if [ -d "${CONF_DIR}" ]; then
+   echo "backup ${CONF_DIR} .."
+
+   if ! tar -czf "${BACKUP_DIR}/config.tgz" -C / "${CONF_DIR#/}"; then
+      echo "Error: Backup of ${CONF_DIR} failed" >&2
+      RESULT=1
+   fi
+else
+   echo "${CONF_DIR} not found, skipping config.tgz"
+fi
+
+exit ${RESULT}

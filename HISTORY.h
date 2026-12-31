@@ -4,8 +4,8 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.48"
-#define VERSION_DATE "28.12.2026"
+#define _VERSION     "1.4.49"
+#define VERSION_DATE "31.12.2026"
 #define DB_API       9
 
 #ifdef GIT_REV
@@ -16,6 +16,9 @@
 
 /*
  * ------------------------------------
+
+2026-12-31: version 1.4.49 (horchi)
+   - Added: script epgd-backup, backup of the tables and the configuration
 
 2026-12-28: version 1.4.48 (horchi)
    - Added: webif, admin right for users, login requirement, scripts and directories (first admin by 'epghttpd -A <user>')
