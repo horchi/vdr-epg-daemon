@@ -3,9 +3,32 @@
 import { state } from './state.js';
 import { get, mediaUrl } from './api.js';
 import { busy, dialog, toastError } from './ui.js';
+import { checkbox } from './forms.js';
 import { formatDateTime } from './utils.js';
 import { icon } from './icons.js';
 import tr from '../lang/de.js';
+
+// check box to show / hide several channels at once (the list or a group)
+//   update(rows, text): rows with 'visible', text only if changed
+
+export function visibleBox(onChange) {
+   const all = checkbox('', false);
+
+   all.$cb.on('change', function () { onChange(this.checked); });
+
+   return {
+      $el: all.$el,
+      update(rows, text) {
+         const on = rows.filter((r) => r.visible & 1).length;
+
+         all.$cb.prop({ checked: rows.length > 0 && on === rows.length, indeterminate: on > 0 && on < rows.length, disabled: !rows.length });
+         all.$el.attr('title', on === rows.length ? 'Alle angezeigten Kanäle ausblenden' : 'Alle angezeigten Kanäle einblenden');
+
+         if (text !== undefined)
+            all.$el.children('span').text(text);
+      }
+   };
+}
 
 // channel logo, click shows how it is looked up (file, path, ...)
 

@@ -653,16 +653,92 @@ std::string cEpgHttpd::getChannelName(const char* id)
 }
 
 //***************************************************************************
+// Find Logo
+//  - file of the channel logo, with the suffix 'svg' fallback to png, empty if there is none
+//***************************************************************************
+
+std::string cEpgHttpd::findLogo(const char* id, const std::string& name)
+{
+   long int logoUpper {0};
+   long int logoById {0};
+   char logoSuffix[sizeMaxParameterValue+TB] {};
+
+   if (name.empty())
+      return "";
+
+   getParameter("epgd", "logoUpperCase", logoUpper);
+   getParameter("epgd", "logoById", logoById);
+   getParameter("epgd", "logoSuffix", logoSuffix, sizeof(logoSuffix));
+
+   char* key = strdup(logoById ? id : name.c_str());
+   toCase(logoUpper ? cUpper : cLower, key);
+
+   std::string base = getLogoDir() + "/" + key + ".";
+   free(key);
+
+   if (fileExists((base + logoSuffix).c_str()))
+      return base + logoSuffix;
+
+   if (strcmp(logoSuffix, "svg") == 0 && fileExists((base + "png").c_str()))
+      return base + "png";
+
+   return "";
+}
+
+//***************************************************************************
+// Do Missing Logos
+//  - ids of all channels (channelmap and central channel list) without a logo
+//***************************************************************************
+
+int cEpgHttpd::doMissingLogos(MHD_Connection* tcp, json_t* obj)
+{
+   std::map<std::string,std::string> names;             // the name of the channelmap first, see getChannelName()
+   json_t* oChannels = json_array();
+
+   mapDb->clear();
+
+   for (int f = selectAllMap->find(); f; f = selectAllMap->fetch())
+   {
+      std::string& name = names[notNull(mapChannelId->getStrValue(), "")];
+
+      if (name.empty())
+         name = notNull(mapDb->getStrValue("CHANNELNAME"), "");
+   }
+
+   selectAllMap->freeResult();
+   channelListDb->clear();
+
+   for (int f = selectChannelList->find(); f; f = selectChannelList->fetch())
+   {
+      if (!channelListDb->hasCharValue("TYPE", 'C'))
+         continue;
+
+      std::string& name = names[notNull(channelListDb->getStrValue("CHANNELID"), "")];
+
+      if (name.empty())
+         name = notNull(channelListDb->getStrValue("NAME"), "");
+   }
+
+   selectChannelList->freeResult();
+
+   for (const auto& [id, name] : names)
+   {
+      if (findLogo(id.c_str(), name).empty())
+         json_array_append_new(oChannels, json_string(id.c_str()));
+   }
+
+   json_object_set_new(obj, "channels", oChannels);
+
+   return MHD_HTTP_OK;
+}
+
+//***************************************************************************
 // Do Channel Logo
 //***************************************************************************
 
 int cEpgHttpd::doChannelLogo(MHD_Connection* tcp, json_t* obj, MemoryStruct* data)
 {
    // 'GET' parameters
-
-   long int logoUpper {0};
-   long int logoById {0};
-   char logoSuffix[sizeMaxParameterValue+TB] {};
 
    const char* id = getStrParameter(tcp, "id");
    int maxW = getIntParameter(tcp, "maxW", 100);
@@ -671,44 +747,18 @@ int cEpgHttpd::doChannelLogo(MHD_Connection* tcp, json_t* obj, MemoryStruct* dat
    if (isEmpty(id))
       return buildResponse(obj, MHD_HTTP_NOT_FOUND, "Missing channel id in request");
 
-   getParameter("epgd", "logoUpperCase", logoUpper);
-   getParameter("epgd", "logoById", logoById);
-   getParameter("epgd", "logoSuffix", logoSuffix, sizeof(logoSuffix));
-
-   std::string logoDir = getLogoDir();
-
    std::string name = getChannelName(id);
 
    if (!name.empty())
    {
-      char* path;
-      char* cnlName = strdup(name.c_str());
-      char* cnlId = strdup(id);
+      std::string file = findLogo(id, name);
+      const char* path = file.c_str();
       Imlib_Image image;
       Imlib_Load_Error err;
 
-      toCase(logoUpper ? cUpper : cLower, cnlName);
-      toCase(logoUpper ? cUpper : cLower, cnlId);
-
-      asprintf(&path, "%s/%s.%s", logoDir.c_str(), logoById ? cnlId : cnlName, logoSuffix);
-
-      // need fallback to png ?
-
-      if (!fileExists(path) && strcmp(logoSuffix, "svg") == 0)
+      if (file.empty())
       {
-         free(path);
-         asprintf(&path, "%s/%s.%s", logoDir.c_str(), logoById ? cnlId : cnlName, "png");
-
-         if (fileExists(path))
-            tell(eloDebug, "SVG LOGO not found fallback to PNG '%s'", path);
-      }
-
-      if (!fileExists(path))
-      {
-         tell(eloDetail, "Logo '%s' not found", path);
-         free(cnlId);
-         free(path);
-         free(cnlName);
+         tell(eloDetail, "Logo for '%s' (%s) not found", id, name.c_str());
          return buildResponse(obj, MHD_HTTP_NOT_FOUND, "Logo for '%s' not found", id);
       }
 
@@ -743,10 +793,6 @@ int cEpgHttpd::doChannelLogo(MHD_Connection* tcp, json_t* obj, MemoryStruct* dat
                     path, strImlibError(err), err);
          }
       }
-
-      free(cnlId);
-      free(path);
-      free(cnlName);
    }
    else
       tell(eloInfo, "Info: Channelname for '%s' unknown", id);

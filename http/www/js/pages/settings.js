@@ -13,7 +13,7 @@ import { md5 } from '../lib/md5.js';
 import { getTheme, setTheme, accents } from '../theme.js';
 import tr from '../../lang/de.js';
 import { helpLink, helpButton, hasHelp } from './help.js';
-import { logoButton, sourceBadges } from '../channelrow.js';
+import { logoButton, sourceBadges, visibleBox } from '../channelrow.js';
 import { channelListTab, requestChannelList } from './channellist.js';
 
 const trp = tr.pages.profile;
@@ -364,13 +364,12 @@ function channelOrderTab($body, error, retry) {
       $('<span>').text('Die Kanäle wurden nach ihren Gruppen geordnet, innerhalb der Gruppen in der bisherigen Reihenfolge. Zum Übernehmen speichern.')).toggle(regrouped);
 
    const $filter = $('<input type="search" class="input" placeholder="Filter (Name, Gruppe oder ID) …">').on('input', renderList);
-   const $count = $('<span class="dim">');
+   const head = visibleBox((on) => setVisible(filtered(), on));
+   let boxes = [];           // the ones of the groups: { box, rows }
    const $list = $('<ol class="ch-list">');
    const $refBox = $('<div class="ch-ref">').hide();
 
    const $menu = $('<div class="seg seg-wrap">').append(
-      $('<button type="button" class="btn">').append(icon('check'), $('<span>').text('Alle sichtbar')).on('click', () => setVisible(true)),
-      $('<button type="button" class="btn">').append(icon('close'), $('<span>').text('Alle ausblenden')).on('click', () => setVisible(false)),
       $('<button type="button" class="btn">').append(icon('copy'), $('<span>').text(trc.menu.referenceList)).on('click', referenceDialog));
 
    $body.append(
@@ -380,7 +379,7 @@ function channelOrderTab($body, error, retry) {
             + ' Bis dahin lassen sich Kanäle nur innerhalb ihrer Gruppe verschieben.'),
          $('<button type="button" class="btn">').append(icon('refresh'), $('<span>').text('Erneut versuchen')).on('click', retry)) : null,
       $regrouped,
-      stickyBar($('<div class="toolbar">').append($filter, $count, $menu, saveButton(save).addClass('ch-save'))),
+      stickyBar($('<div>').append($('<div class="toolbar">').append($filter, $menu, saveButton(save).addClass('ch-save')), $('<div class="ch-head">').append(head.$el))),
       $('<div class="ch-layout">').append($list, $refBox));
 
    function buildRows() {
@@ -395,8 +394,8 @@ function channelOrderTab($body, error, retry) {
       return f ? rows.filter((r) => r.name.toLowerCase().includes(f) || r.group.toLowerCase().includes(f) || r.id.toLowerCase().includes(f)) : rows;
    }
 
-   function setVisible(on) {
-      filtered().forEach((r) => { r.visible = on ? (r.visible | 1) : (r.visible & ~1); });
+   function setVisible(rows, on) {
+      rows.forEach((r) => { r.visible = on ? (r.visible | 1) : (r.visible & ~1); });
       dirty = true;
       renderList();
    }
@@ -405,22 +404,27 @@ function channelOrderTab($body, error, retry) {
       const list = filtered();
       const sortable = list.length === rows.length;
 
-      $count.text(list.length === rows.length ? rows.length + ' Kanäle' : list.length + ' / ' + rows.length);
+      head.update(list, sortable ? rows.length + ' Kanäle' : list.length + ' / ' + rows.length + ' Kanälen');
       $list.empty().toggleClass('no-sort', !sortable);
 
       const counts = {};
       list.forEach((r) => { counts[r.group] = (counts[r.group] || 0) + 1; });
       let group = null;
+      boxes = [];
 
       for (const r of list) {
          if (r.group !== group) {
             group = r.group;
-            $('<li class="ch-group-head">').append($('<span>').text(group || 'Ohne Gruppe'), $('<span class="dim">').text(counts[group]))
+            const rows = list.filter((x) => x.group === r.group);
+            const box = visibleBox((on) => setVisible(rows, on));
+            box.update(rows);
+            boxes.push({ box, rows });
+            $('<li class="ch-group-head">').append($('<span class="ch-gap">'), box.$el, $('<span>').text(group || 'Ohne Gruppe'), $('<span class="dim">').text(counts[group]))
                .appendTo($list);
          }
 
          const vis = checkbox('', r.visible & 1);
-         vis.$cb.attr('title', trc.checkWeb).on('change', function () { r.visible = this.checked ? r.visible | 1 : r.visible & ~1; dirty = true; });
+         vis.$cb.attr('title', trc.checkWeb).on('change', function () { r.visible = this.checked ? r.visible | 1 : r.visible & ~1; dirty = true; head.update(filtered()); boxes.forEach((b) => b.box.update(b.rows)); });
 
          $('<li class="ch-item">').data('row', r).toggleClass('hidden-ch', !(r.visible & 1)).append(
             $('<span class="ch-handle">').attr('title', sortable ? 'Ziehen zum Sortieren' : 'Sortieren nur ohne Filter').html(icon('menu')),

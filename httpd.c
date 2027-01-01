@@ -99,6 +99,7 @@ cEpgHttpd::UserRight cEpgHttpd::userrights[] =
    { "/data/channellist",       umConfigEdit             },
    { "/data/channelmap",        umConfigEdit             },
    { "/data/vdr-channellist",   umConfigEdit             },
+   { "/data/missinglogos",      umConfigEdit             },
 
    // data store
 
@@ -1702,6 +1703,8 @@ int cEpgHttpd::performDataRequest(MHD_Connection* tcp, const char* url, MemorySt
          statusCode = doChannelMap(tcp, response);
       else if (strcmp(method, "vdr-channellist") == 0)
          statusCode = doVdrChannelList(tcp, response);
+      else if (strcmp(method, "missinglogos") == 0)
+         statusCode = doMissingLogos(tcp, response);
       else if (strcmp(method, "users") == 0)
          statusCode = doUsers(tcp, response);
       else if (strcmp(method, "updatesearchtimer") == 0)

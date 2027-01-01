@@ -94,6 +94,15 @@ img { max-width: 100%; }
 .btn-flat:hover { background: var(--bg-hover); }
 .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* button with drop-down menu */
+.menu { position: relative; }
+.menu > summary { list-style: none; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu-list { position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; display: grid; padding: 4px; white-space: nowrap;
+   background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow); }
+.menu-list .btn { justify-content: flex-start; }
+@media (max-width: 760px) { .sticky-bar .menu { position: static; } }   /* as wide as the bar allows */
+
 .input, select.input, .form input:not([type=checkbox]) {
    height: 34px; padding: 0 10px;
    border: 1px solid var(--border); border-radius: var(--radius-sm);
@@ -953,6 +962,10 @@ body.login-only > :is(.topbar, .content, .statusbar), body.login-only > dialog:n
    padding: 4px 10px 4px 4px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-sm);
 }
 .ch-item.hidden-ch .ch-name { opacity: .5; }
+.ch-head { padding-left: 41px; }           /* above the check boxes of .ch-item */
+.ch-head .check { min-height: 24px; }
+.ch-group-head .ch-handle, .ch-gap { width: 28px; margin-left: 1px; height: auto; align-self: center; flex-shrink: 0; }
+.ch-group-head .check { min-height: 0; align-self: center; }
 .ch-group-head { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 0; padding: 0 4px 2px;
    font-weight: 600; color: var(--accent); border-bottom: 1px solid var(--border); }
 .ch-group-head:first-child { margin-top: 0; }

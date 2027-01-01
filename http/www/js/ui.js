@@ -34,6 +34,34 @@ export function saveButton(onSave) {
 }
 
 // ---------------------------------------------------------------------------
+// button with a drop-down menu: items [{ icon, text, title, click }]
+
+export function menuButton(label, items) {
+   const $menu = $('<details class="menu">');
+   const close = () => $menu.prop('open', false);
+
+   $menu.append(
+      $('<summary class="btn">').append($('<span>').text(label), icon('down')),
+      $('<div class="menu-list">').append(items.map((i) =>
+         $('<button type="button" class="btn btn-flat">').attr('title', i.title || '').append(icon(i.icon), $('<span>').text(i.text))
+            .on('click', () => { close(); i.click(); }))));
+
+   // a click beside it or Escape closes it
+
+   const outside = (ev) => { if (!$menu[0].contains(ev.target)) close(); };
+
+   $menu.on('toggle', () => document[$menu[0].open ? 'addEventListener' : 'removeEventListener']('pointerdown', outside))
+      .on('keydown', (ev) => {
+         if (ev.key === 'Escape' && $menu[0].open) {
+            close();
+            $menu.children('summary').trigger('focus');
+         }
+      });
+
+   return $menu;
+}
+
+// ---------------------------------------------------------------------------
 // toast
 
 let $toasts = null;

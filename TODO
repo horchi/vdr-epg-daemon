@@ -31,6 +31,9 @@ Erste Spalte 'Backend', Zweite Spalte 'Frontend'
    In epghttpd per WebSocket (MHD upgrade) + forkpty(ssh) + xterm.js nur mit Login und eigenem Benutzerrecht, möglichst HTTPS
    Nur über Konfig Option aktivierbar
 
+++ Kanallogos zentral pflegen und an die VDRs verteilen (Logo-Verzeichnis inkl. eigener Logos in custom/ und Links)
+    - klären: Weg der Verteilung und Zielverzeichnis je VDR (skindesigner)
+
 -----------------------------------
  Fertig:
 -----------------------------------

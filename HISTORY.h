@@ -4,7 +4,7 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.53"
+#define _VERSION     "1.4.54"
 #define VERSION_DATE "01.01.2027"
 #define DB_API       9
 
@@ -16,6 +16,10 @@
 
 /*
  * ------------------------------------
+
+2027-01-01: version 1.4.54 (horchi)
+   - Added: webif, channel list, filter for channels without logo
+   - Change: webif, channel list, filters and actions combined, show/hide by checkbox for all channels or a group
 
 2027-01-01: version 1.4.53 (horchi)
    - Added: webif, button to reload the channelmap.conf

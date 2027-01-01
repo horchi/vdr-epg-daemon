@@ -220,9 +220,11 @@ class cEpgHttpd : public cFrame, public cWebTools, public cSystemNotification
       int doEpgImage(MemoryStruct* data, int useId, int lfn = 0);
       int doRecImage(MemoryStruct* data, const char* imgKey, int lfn = 0);
       std::string getLogoDir();
+      std::string findLogo(const char* id, const std::string& name);
       std::string getChannelName(const char* id);
       int doChannelLogo(MHD_Connection* connection, json_t* obj, MemoryStruct* data);
       int doChannelLogoInfo(MHD_Connection* connection, json_t* obj);
+      int doMissingLogos(MHD_Connection* tcp, json_t* obj);
       int doMovieMedia(MHD_Connection* connection, json_t* obj, MemoryStruct* data);
       int doSeriesMedia(MHD_Connection* connection, json_t* obj, MemoryStruct* data);
       int doGenres(MHD_Connection* connection, json_t* obj);
