@@ -4,7 +4,7 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.54"
+#define _VERSION     "1.4.55"
 #define VERSION_DATE "01.01.2027"
 #define DB_API       9
 
@@ -16,6 +16,9 @@
 
 /*
  * ------------------------------------
+
+2027-01-01: version 1.4.55 (horchi)
+   - Added: webif, show, check and change the VDR setup option 'Update channels' (needs epg2vdr 1.2.38)
 
 2027-01-01: version 1.4.54 (horchi)
    - Added: webif, channel list, filter for channels without logo

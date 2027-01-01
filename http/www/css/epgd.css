@@ -996,7 +996,7 @@ body.login-only > :is(.topbar, .content, .statusbar), body.login-only > dialog:n
 .ch-no { min-width: 28px; text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .ch-tail { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .vdr-sync { margin: 10px 0 0; }
-.vdr-blocked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vdr-blocked, .vdr-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ch-item.ch-removed .ch-name { text-decoration: line-through; opacity: .5; }
 .ch-state { border: 1px solid var(--accent); color: var(--accent); }
 .ch-unmapped { border: 1px dashed var(--danger); color: var(--danger); }

@@ -779,8 +779,10 @@ function vdrsTab($body) {
       add('Gemeinsame Aufnahmen', isEpgd ? null : v.usecommonrecfolder ? 'ja' : 'nein');
       add('Videoverzeichnis', v.videodir);
 
-      if (!isEpgd && listVersion && v.channelsync)
+      if (!isEpgd && listVersion && v.channelsync) {
          add('Kanalliste', channelSyncState(v));
+         add('Kanäle aktualisieren', updateChannelsState(v));
+      }
 
       if (v.videototal) {
          const used = v.videototal - (v.videofree || 0);
@@ -832,9 +834,46 @@ function vdrsTab($body) {
          +res.deferred ? $('<div class="small dim">').text(res.deferred + ' noch nicht gelöscht, weil benutzt (Timer, laufender Kanal, Übertragung oder OSD offen), wird alle 5 Minuten erneut versucht') : null,
          +res.blocked ? $('<div class="small state-wait vdr-blocked">').append(
             $('<span>').text(res.blocked + ' Kanäle nicht gelöscht: mehr als ein Viertel der Kanäle dieses VDR.'),
-            $('<button type="button" class="btn">').append(icon('trash'), $('<span>').text('Trotzdem löschen')).on('click', () => deleteBlocked(v, res.blocked))) : null,
-         res.auto ? $('<div class="small state-wait">').text('Der VDR legt selbst neue Kanäle an (Kanäle aktualisieren = ' + res.auto
-            + ' im VDR-Setup), beim Sortieren landen sie in der Gruppe Lokal. Empfohlen: höchstens „Namen und PIDs“.') : null);
+            $('<button type="button" class="btn">').append(icon('trash'), $('<span>').text('Trotzdem löschen')).on('click', () => deleteBlocked(v, res.blocked))) : null);
+   }
+
+   // setup option 'Update channels' of the VDR, reported by epg2vdr as part of the sync state ('auto' by older versions)
+   //   the names of the list are taken from the master, he has to update them by himself and all others should not
+
+   function updateChannelsState(v) {
+      const modes = ['nein', 'nur Namen', 'nur PIDs', 'Namen und PIDs', 'neue Kanäle hinzufügen', 'neue Transponder hinzufügen'];
+      const match = (v.channelsyncstate || '').match(/ (?:mode|auto)=(\d)/);
+
+      if (!match)
+         return null;
+
+      const mode = +match[1];
+      const master = v.master === 'Y';
+      const best = master ? 3 : 2;
+      const hint = mode === best ? null
+         : mode > 3 ? 'Der VDR legt selbst neue Kanäle an, beim Sortieren landen sie in der Gruppe Lokal.'
+         : master ? 'Der Abgleich der Kanalliste liest Namen und PIDs von diesem VDR, er sollte sie selbst aktualisieren.'
+         : mode === 0 ? 'Geänderte PIDs kommen erst mit der nächsten gespeicherten Kanalliste, bis dahin können Bild oder Ton fehlen.'
+         : (v.channelsync & 1) ? 'Der VDR übernimmt geänderte Namen nicht aus der Kanalliste, sondern erst wenn er den Sender empfängt.' : null;
+
+      return $('<span>').append($('<span>').text(modes[mode] || mode),
+         hint ? $('<div class="small state-wait vdr-hint">').append(
+            $('<span>').text(hint + ' Empfohlen: „' + modes[best] + '“.'),
+            $('<button type="button" class="btn">').append(icon('check'), $('<span>').text('Umstellen'))
+               .prop('disabled', v.state !== 'attached').attr('title', v.state === 'attached' ? 'Ändert das Setup des VDR' : 'Nur bei verbundenem VDR möglich')
+               .on('click', () => setUpdateChannels(v, best, modes[best]))) : null);
+   }
+
+   async function setUpdateChannels(v, mode, text) {
+      if (!await confirmBox('Im Setup von ' + v.name + ' wird „Kanäle aktualisieren“ auf „' + text + '“ gestellt. Fortfahren?', 'Kanäle aktualisieren'))
+         return;
+
+      try {
+         await busy(post('data/save-vdr', { uuid: v.uuid, channelsync: v.channelsync, updatechannels: mode }));
+         toast(tr.dataSaved);
+         setTimeout(() => { if (!stopped) load(); }, 2500);       // time for the VDR to apply it
+      }
+      catch (e) { toastError(e); }
    }
 
    // delete once without the limit of epg2vdr (bit 8)

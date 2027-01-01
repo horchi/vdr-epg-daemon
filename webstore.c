@@ -626,15 +626,32 @@ int cEpgHttpd::initChannelList(json_t* jInData, json_t* response)
 //***************************************************************************
 // Save Vdr
 //  - options of a VDR: 'channelsync', bitmask see epg.dat, additional 8: delete once without limit
+//  - optional 'updatechannels': setup option 'Update channels' of the VDR (0-5), only if it is running
 //***************************************************************************
 
 int cEpgHttpd::saveVdr(json_t* jInData, json_t* response)
 {
    const char* uuid = getStringFromJson(jInData, "uuid", "");
    int sync = getIntFromJson(jInData, "channelsync", na);
+   bool setMode = json_object_get(jInData, "updatechannels");
+   int mode = getIntFromJson(jInData, "updatechannels", na);
 
-   if (isEmpty(uuid) || strcmp(uuid, "epgd") == 0 || sync < 0 || sync > 15)
+   if (isEmpty(uuid) || strcmp(uuid, "epgd") == 0 || sync < 0 || sync > 15 || (setMode && (mode < 0 || mode > 5)))
       return buildResponse(response, MHD_HTTP_BAD_REQUEST, "Error: Got unexpected json object");
+
+   const char* p {};
+   int port {0};
+   bool alive = ipOfVdr(uuid, p, port) && port > 0 && !isEmpty(p);
+   std::string ip = alive ? p : "";
+
+   if (setMode)
+   {
+      if (!alive)
+         return buildResponse(response, MHD_HTTP_CONFLICT, "Der VDR ist nicht verbunden");
+
+      if (triggerVdr(ip.c_str(), port, "CHANNELSUPDATE", "epg2vdr", std::to_string(mode).c_str()) != success)
+         return buildResponse(response, MHD_HTTP_BAD_GATEWAY, "Der VDR hat die Einstellung nicht angenommen (epg2vdr zu alt?)");
+   }
 
    // update only this columns, the others are maintained by epg2vdr
    //  - reset the version to apply the list with the new options
@@ -646,14 +663,8 @@ int cEpgHttpd::saveVdr(json_t* jInData, json_t* response)
       return buildResponse(response, MHD_HTTP_INTERNAL_SERVER_ERROR, "Speichern fehlgeschlagen");
    }
 
-   const char* p {};
-   int port {0};
-
-   if (ipOfVdr(uuid, p, port) && port > 0 && !isEmpty(p))
-   {
-      std::string ip = p;
+   if (alive)
       triggerVdr(ip.c_str(), port, "CHANNELS", "epg2vdr");
-   }
 
    return buildResponse(response, MHD_HTTP_OK, "stored");
 }

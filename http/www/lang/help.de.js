@@ -441,8 +441,11 @@ export const sections = [
                    war. Änderungen wirken bei einem laufenden VDR sofort (spätestens nach 5 Minuten), sonst beim nächsten Start.
                    Ausschalten macht nichts rückgängig.</li>
                <li><b>Kanalliste</b> zeigt das letzte Ergebnis. Benutzte Kanäle (auch bei offenem OSD) löscht der VDR später, er
-                   versucht es alle 5 Minuten erneut. Legt der VDR selbst Kanäle an (VDR-Setup <i>Kanäle aktualisieren</i> mit neuen
-                   Kanälen oder Transpondern), wird davor gewarnt: Beim Sortieren landen sie in der Gruppe <i>Lokal</i>.</li>
+                   versucht es alle 5 Minuten erneut. </li>
+               <li><b>Kanäle aktualisieren</b> zeigt die gleichnamige Einstellung aus dem VDR-Setup (<i>DVB</i>). Passt sie nicht zur
+                   zentralen Kanalliste, steht der Grund dabei und <i>Umstellen</i> ändert sie am verbundenen VDR. Empfohlen ist beim
+                   Master <i>Namen und PIDs</i>, weil der Abgleich dort liest, bei allen anderen <i>nur PIDs</i>, dann kommen die Namen
+                   aus der Kanalliste. Legt ein VDR selbst Kanäle an, landen sie beim Sortieren in der Gruppe <i>Lokal</i>.</li>
                <li>Bei nicht verbundenen VDRs prüft epghttpd den SVDRP-Port: <i>Host aus</i> (keine Antwort),
                    <i>Host an, VDR aus</i> (Verbindung abgelehnt) oder <i>VDR läuft, nicht verbunden</i>.</li>
                <li><b>Wecken</b> schickt bei ausgeschaltetem Host ein Wake-on-LAN (nur mit bekannter MAC-Adresse).
