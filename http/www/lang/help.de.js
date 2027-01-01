@@ -405,7 +405,12 @@ export const sections = [
                    epgd bekommen neue Kanäle nur, wenn ihnen eine EPG-Quelle zugeordnet ist.</li>
                <li>Das Papierkorb-Symbol entfernt einen Kanal beim nächsten Speichern aus der Liste, bis dahin lässt es sich
                    zurücknehmen. Auf den VDRs wird er nur gelöscht, wenn das dort eingeschaltet ist.</li>
-               <li><b>Vom VDR übernehmen</b> ersetzt die Liste durch die des Master-VDR, inkl. dessen Reihenfolge und Gruppen.</li>
+               <li><b>Mit VDR abgleichen …</b> zeigt die Unterschiede zur Kanalliste des Master-VDR: neue, umbenannte und fehlende
+                   Kanäle, Empfangsdaten, Gruppen und Reihenfolge. Jede Änderung lässt sich einzeln auswählen. Übernommen wird erst
+                   mit dem Speichern. Bekommt ein Kanal einen ganz anderen Namen, hat oft der Sender gewechselt, dann auch seine
+                   EPG-Quellen prüfen.</li>
+               <li><b>channelmap.conf neu einlesen</b> ist nur nach Änderungen von Hand nötig. Der epgd übernimmt die Datei sofort,
+                   während eines laufenden Updates erst danach.</li>
                <li><i>Nicht in der Kanalliste</i>: Kanäle, die nur in der channelmap stehen.</li>
                <li>Antwortet kein Master-VDR, kann die Liste nicht geholt werden. Bis dahin lassen sich Kanäle nur innerhalb ihrer
                    Gruppe verschieben, die Reihenfolge kann über die <i>Referenzliste</i> (channels.conf eines VDR oder eingefügter

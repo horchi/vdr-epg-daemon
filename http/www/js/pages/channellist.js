@@ -9,75 +9,27 @@ import { field, checkbox, select } from '../forms.js';
 import { loadChannels } from '../data.js';
 import { logoButton, sourceBadges } from '../channelrow.js';
 import { channelpediaDialog, mergeData } from '../channelpedia.js';
+import { cleanName, mergeOrder, compareDialog } from '../channelcompare.js';
 import { sourcesDialog, sourceProblems } from '../channelsources.js';
 import { helpLink } from './help.js';
 import tr from '../../lang/de.js';
 
-// name without decoration prefix like '->' (as epg2vdr does)
-
-const cleanName = (name) => name.replace(/^[->=*~ ]+/, '') || name;
-
 // ---------------------------------------------------------------------------
-// let the master VDR store its channels as central list, done asynchronous by epg2vdr -> wait for it
-//   stamp: the one of the actual list which is to be replaced, 0 if there is none
+// let the master VDR store its channels as first central list, done asynchronous by epg2vdr -> wait for it
 
-export async function requestChannelList(stamp = 0) {
-   try { await post('data/init-channellist', { force: !!stamp }); }
-   catch (e) { if (stamp || e.status !== 409) throw e; }          // 409: created by someone else in the meantime
+export async function requestChannelList() {
+   try { await post('data/init-channellist', {}); }
+   catch (e) { if (e.status !== 409) throw e; }                   // created by someone else in the meantime
 
    for (let i = 0; i < 20; i++) {
       await new Promise((r) => setTimeout(r, 1000));
       const list = await get('data/channellist');
 
-      if (list.entries.length && list.stamp !== stamp)
+      if (list.entries.length)
          return list;
    }
 
    throw new Error('Der VDR hat die Kanalliste noch nicht gespeichert (siehe Log des VDR).');
-}
-
-// list which was taken by the user from the VDR -> show it in the order of the VDR
-
-let takenStamp = null;
-
-async function replaceByVdr(stamp, done) {
-   if (!await confirmBox('Die Kanalliste wird durch die Kanäle und Gruppen des Master-VDR ersetzt, Reihenfolge und Gruppen von hier gehen verloren. Fortfahren?', 'Vom VDR übernehmen'))
-      return;
-
-   try {
-      takenStamp = (await busy(requestChannelList(stamp))).stamp;
-      toast('Kanalliste vom VDR übernommen');
-      await done();
-   }
-   catch (e) { toastError(e); }
-}
-
-// ---------------------------------------------------------------------------
-// apply the previous order of the web interface (channelmap) to a list which was just created by the VDR:
-//   channels unknown to the web interface go to the end of their group, groups without
-//   any known channel stay behind the group they follow at the VDR
-
-export function mergeOrder(entries, order) {
-   const rank = new Map(order.map((id, i) => [id, i]));
-   const blocks = [{ head: [], channels: [], rank: -1 }];         // the first one: channels without group
-
-   for (const e of entries) {
-      if (e.type === 'G') blocks.push({ head: [e], channels: [], rank: Infinity });
-      else blocks[blocks.length - 1].channels.push(e);
-   }
-
-   const pos = (e) => rank.get(e.id) ?? Infinity;
-
-   blocks.forEach((b, i) => {
-      b.channels = b.channels.map((e, n) => ({ e, n })).sort((a, c) => (pos(a.e) === pos(c.e) ? a.n - c.n : pos(a.e) - pos(c.e))).map((x) => x.e);
-
-      if (i > 0) {
-         const first = b.channels.length ? pos(b.channels[0]) : Infinity;
-         b.rank = first < Infinity ? first : blocks[i - 1].rank;  // same rank -> stable behind the previous one
-      }
-   });
-
-   return blocks.sort((a, b) => a.rank - b.rank).flatMap((b) => [...b.head, ...b.channels]);
 }
 
 // ---------------------------------------------------------------------------
@@ -92,7 +44,7 @@ export function channelListTab($body, list, map, reload) {
 
    //   never saved so far -> keep the order known from the web interface
 
-   const fresh = !list.version && list.stamp !== takenStamp;
+   const fresh = !list.version;
    const entries = fresh ? mergeOrder(list.entries, state.channelOrder) : list.entries;
    const syntaxErrors = map?.errors || [];
    const editable = !!map && !syntaxErrors.length;
@@ -128,7 +80,8 @@ export function channelListTab($body, list, map, reload) {
          button('check', 'Alle sichtbar', () => setVisible(true)),
          button('close', 'Alle ausblenden', () => setVisible(false)),
          button('down', 'channelpedia …', importDialog).attr('title', 'Neue Kanäle und geänderte Empfangsdaten von channelpedia.yavdr.com importieren'),
-         button('tv', 'Vom VDR übernehmen', () => replaceByVdr(list.stamp, reload))), $save)),
+         button('tv', 'Mit VDR abgleichen …', compareWithVdr).attr('title', 'Unterschiede zur Kanalliste des Master-VDR zeigen und einzeln übernehmen'),
+         button('refresh', 'channelmap.conf neu einlesen', reloadMap).attr('title', 'Der epgd übernimmt von Hand geänderte EPG-Quellen')), $save)),
       $('<p class="dim small">').text(list.vdrs?.length ? 'Speichern verteilt die Liste an: ' + list.vdrs.join(', ')
          : 'Bisher übernimmt kein VDR diese Liste, einschalten unter Einstellungen › VDRs.'),
       $list, $others);
@@ -441,6 +394,40 @@ export function channelListTab($body, list, map, reload) {
             $list.find('.ch-state').first().closest('li')[0]?.scrollIntoView({ block: 'center' });
          }
       });
+   }
+
+   // differences to the channels of the master VDR, the selected ones are taken to the list
+
+   async function compareWithVdr() {
+      let vdr;
+
+      try { vdr = await busy(get('data/vdr-channellist')); }
+      catch (e) { return toastError(e); }
+
+      compareDialog({
+         vdr: vdr.vdr, items, entries: vdr.entries, create: channelItem,
+         onApply: (res, count) => {
+            const ids = new Set(res.map((i) => i.id));
+            items = res;
+            others = others.filter((i) => !ids.has(i.id));
+            $filter.val('');
+            changed();
+            toast((count === 1 ? '1 Änderung' : count + ' Änderungen') + ' übernommen – noch nicht gespeichert');
+         }
+      });
+   }
+
+   // let the epgd read the channelmap.conf again, unsaved changes of this page are kept
+
+   async function reloadMap() {
+      try {
+         await busy(post('data/reload-channelmap', {}));
+         toast('Der epgd liest die channelmap.conf neu ein, während eines laufenden Updates erst danach', { timeout: 8000 });
+
+         if (!dirty && !mapChanges.size && !others.some((i) => i.removed))
+            await reload();
+      }
+      catch (e) { toastError(e); }
    }
 
    // to the end of a group

@@ -1360,6 +1360,96 @@ int cEpgHttpd::doChannelList(MHD_Connection* tcp, json_t* obj)
 }
 
 //***************************************************************************
+// Do VDR Channel List
+//  - the actual channels and groups of the master VDR, to compare them with the
+//    central channel list, nothing is stored
+//***************************************************************************
+
+int cEpgHttpd::doVdrChannelList(MHD_Connection* tcp, json_t* obj)
+{
+   vdrDb->clear();
+
+   int found = selectMasterVdr->find();
+   std::string name = found ? vdrDb->getStrValue("NAME") : "";
+   std::string ip = found ? vdrDb->getStrValue("IP") : "";
+   int port = found ? vdrDb->getIntValue("SVDRP") : 0;
+
+   selectMasterVdr->freeResult();
+
+   if (!found)
+      return buildResponse(obj, MHD_HTTP_NOT_FOUND, "Kein verbundener Master-VDR gefunden");
+
+   cList<cLine> result;
+   cSvdrpClient cl(ip.c_str(), port);
+
+   if (cl.open() != success)
+      return buildResponse(obj, MHD_HTTP_BAD_GATEWAY, "VDR '%s' ist nicht erreichbar", name.c_str());
+
+   int code = cl.send("LSTC :ids :groups") ? cl.receive(&result) : 0;
+
+   cl.close(no);
+
+   if (code != 250)
+      return buildResponse(obj, MHD_HTTP_BAD_GATEWAY, "VDR '%s' hat keine Kanalliste geliefert", name.c_str());
+
+   json_t* oEntries = json_array();
+
+   for (cLine* l = result.First(); l; l = result.Next(l))
+   {
+      // '0 :<group>' or '<number> <id> <line of the channels.conf>'
+
+      std::string line = notNull(l->Text(), "");
+      size_t p = line.find(' ');
+
+      if (p == std::string::npos)
+         continue;
+
+      line.erase(0, p+1);
+
+      json_t* o = json_object();
+
+      if (line[0] == ':')
+      {
+         int number {0};
+
+         line.erase(0, 1);
+
+         if (line[0] == '@')
+         {
+            number = atoi(line.c_str()+1);
+            p = line.find(' ');
+            line.erase(0, p == std::string::npos ? p : p+1);
+         }
+
+         std::replace(line.begin(), line.end(), '|', ':');       // like VDR
+
+         json_object_set_new(o, "type", json_string("G"));
+         json_object_set_new(o, "name", json_string(line.c_str()));
+         json_object_set_new(o, "number", json_integer(number));
+      }
+      else if ((p = line.find(' ')) != std::string::npos)
+      {
+         json_object_set_new(o, "type", json_string("C"));
+         json_object_set_new(o, "id", json_string(line.substr(0, p).c_str()));
+         json_object_set_new(o, "data", json_string(line.substr(p+1).c_str()));
+      }
+
+      if (!json_object_get(o, "name") && !json_object_get(o, "data"))     // null if not UTF-8
+      {
+         json_decref(o);
+         continue;
+      }
+
+      json_array_append_new(oEntries, o);
+   }
+
+   json_object_set_new(obj, "vdr", json_string(name.c_str()));
+   json_object_set_new(obj, "entries", oEntries);
+
+   return MHD_HTTP_OK;
+}
+
+//***************************************************************************
 // Do Channel Map
 //  - EPG sources of the channels as configured in the channelmap.conf (the table
 //    is updated later by the epgd) and the available sources

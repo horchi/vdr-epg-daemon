@@ -184,6 +184,7 @@ class cEpgHttpd : public cFrame, public cWebTools, public cSystemNotification
       int checkChannelMap(json_t* jMap, cChannelMapFile& file, ChannelMapChanges& changes, json_t* response);
       int storeChannelMap(cChannelMapFile& file, const ChannelMapChanges& changes, json_t* response, std::string& error);
       int initChannelList(json_t* jInData, json_t* response);
+      int reloadChannelMap(json_t* jInData, json_t* response);
       int storeDoneTimers(json_t* jInData, json_t* response);
       int storeTimerJob(json_t* jobj, json_t* obj);
       int storeSearchTimer(json_t* jobj, json_t* obj);
@@ -231,6 +232,7 @@ class cEpgHttpd : public cFrame, public cWebTools, public cSystemNotification
       int doVdrs(MHD_Connection* connection, json_t* obj);
       int doChannelList(MHD_Connection* tcp, json_t* obj);
       int doChannelMap(MHD_Connection* tcp, json_t* obj);
+      int doVdrChannelList(MHD_Connection* tcp, json_t* obj);
       int doUsers(MHD_Connection* connection, json_t* obj);
       int doProxy(MHD_Connection* tcp, json_t* obj, MemoryStruct* data);
       int doLog(MHD_Connection* tcp, json_t* obj);

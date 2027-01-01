@@ -568,6 +568,27 @@ int cEpgHttpd::storeChannelMap(cChannelMapFile& file, const ChannelMapChanges& c
 }
 
 //***************************************************************************
+// Reload Channel Map
+//  - let the epgd read the channelmap.conf again (after changes by hand), it does
+//    nothing if the file is unchanged
+//***************************************************************************
+
+int cEpgHttpd::reloadChannelMap(json_t* jInData, json_t* response)
+{
+   cChannelMapFile file(confDir);
+
+   // the epgd would reject it, too
+
+   if (file.load() != success)
+      return buildResponse(response, MHD_HTTP_CONFLICT, "%s", file.getError().c_str());
+
+   if (triggerEpgd(SIGURG) != success)
+      return buildResponse(response, MHD_HTTP_BAD_GATEWAY, "Der epgd ist nicht erreichbar");
+
+   return buildResponse(response, MHD_HTTP_OK, "triggered");
+}
+
+//***************************************************************************
 // Init Channel List
 //  - ask the master VDR to store its channels as central channel list,
 //    it's done asynchronous by epg2vdr

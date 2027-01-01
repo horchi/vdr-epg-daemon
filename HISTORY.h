@@ -4,8 +4,8 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.52"
-#define VERSION_DATE "31.12.2026"
+#define _VERSION     "1.4.53"
+#define VERSION_DATE "01.01.2027"
 #define DB_API       9
 
 #ifdef GIT_REV
@@ -16,6 +16,10 @@
 
 /*
  * ------------------------------------
+
+2027-01-01: version 1.4.53 (horchi)
+   - Added: webif, button to reload the channelmap.conf
+   - Change: webif, channel list, differences to the VDR can be taken over individually
 
 2026-12-31: version 1.4.52 (horchi)
    - Bugfix: epgd, false and repeated timer conflict messages

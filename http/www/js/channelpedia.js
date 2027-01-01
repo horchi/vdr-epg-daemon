@@ -16,6 +16,8 @@ const html = (text) => new DOMParser().parseFromString(text, 'text/html');
 // ---------------------------------------------------------------------------
 // channels.conf: name,short;provider:freq:param:source:srate:vpid:apid:tpid:ca:sid:nid:tid:rid
 
+export const nameOfLine = (line) => line.split(':')[0].split(';')[0].replace(/,[^,]*$/, '').replaceAll('|', ':');
+
 export function parseLine(line) {
    const t = line.split(':');
 
@@ -32,7 +34,7 @@ export function parseLine(line) {
 
    return {
       id: [t[3], nid, tid, sid].join('-') + (rid ? '-' + rid : ''),
-      name: t[0].split(';')[0].replace(/,[^,]*$/, '').replaceAll('|', ':'),
+      name: nameOfLine(line),
       data: line,
       type: vpid ? 'tv' : audio ? 'radio' : 'data',
       encrypted: !/^0*$/.test(t[8])
