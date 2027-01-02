@@ -429,7 +429,9 @@ export const sections = [
             <ol>
                <li><b>Bisherige importieren</b>: übernimmt die Logos aus dem bisherigen Logo-Verzeichnis in die Datenbank, auch die
                    früherer Kanäle, die noch in Aufnahmen oder der Liste erledigter Timer vorkommen. Bereits importierte bleiben unverändert.</li>
-               <li><b>Neue laden</b>: Der epgd lädt die Logos der Kanäle aus dem Internet (Adresse unter <i>Einstellungen › System</i>).
+               <li><b>Neue laden</b>: Der epgd lädt die Logos der Kanäle aus dem Internet. Quelle ist das freie Projekt
+                   <a href="https://github.com/picons/picons" target="_blank" rel="noopener">picons/picons</a> auf GitHub, nur die Logos der eigenen
+                   Kanäle werden geladen (Adresse unter <i>Einstellungen › System</i>).
                    Danach geschieht das wöchentlich und nach Änderungen der Kanalliste von selbst.</li>
                <li><b>Auswählen</b>: Ein Klick auf ein Logo wählt es für den Kanal aus, das verwendete ist markiert. Für alle auf einmal:
                    <i>Alle bisherigen behalten</i> und <i>Alle passenden neuen</i> (ohne die zu prüfenden).</li>
