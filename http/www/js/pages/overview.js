@@ -170,9 +170,17 @@ function renderTiles(d) {
       $t.append(tile('#timers?tab=messages', 'mail', 'Nachrichten', d.msgs.length ? d.msgs.length + ' neu' : 'keine neuen', null,
          d.msgs.some((m) => 'EFW'.includes(m.type)) ? 'ov-warn' : ''));
 
-   if (d.epgd)
-      $t.append(tile(null, 'refresh', 'EPG-Update', d.epgd.lastupdate ? agoText(d.epgd.lastupdate) : '–',
-         d.epgd.nextupdate ? 'nächstes ' + agoText(d.epgd.nextupdate) : null, (d.epgd.state || '').startsWith('busy') ? 'ov-busy' : ''));
+   if (d.epgd) {
+      // 'nextupdate' is set again at the end of the run, until then it is the start time of the running one
+
+      const { state: epgState = '', nextupdate: next, lastupdate: last } = d.epgd;
+      const busyState = (epgState || '').startsWith('busy');
+      const pending = next > nowUnix();
+      const running = busyState && (!pending || ['busy (events)', 'busy (images)'].includes(epgState));
+
+      $t.append(tile(null, 'refresh', 'EPG-Update', last ? agoText(last) : '–',
+         running ? 'läuft gerade' : pending ? 'nächstes ' + agoText(next) : null, busyState ? 'ov-busy' : ''));
+   }
 }
 
 // ---------------------------------------------------------------------------

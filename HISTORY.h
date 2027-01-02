@@ -4,8 +4,8 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.56"
-#define VERSION_DATE "01.01.2027"
+#define _VERSION     "1.4.57"
+#define VERSION_DATE "02.01.2027"
 #define DB_API       9
 
 #ifdef GIT_REV
@@ -16,6 +16,9 @@
 
 /*
  * ------------------------------------
+
+2027-01-02: version 1.4.57 (horchi)
+   - Bugfix: webif, overview, wrong time of the next EPG update while an update is running
 
 2027-01-01: version 1.4.56 (horchi)
    - Added: webif, central maintenance of the channel logos and roll out to the VDRs (needs epg2vdr 1.2.39)
