@@ -7,10 +7,11 @@ import { busy, toast, toastError, dialog, confirmBox, stickyBar, saveButton, men
 import { icon, iconButton } from '../icons.js';
 import { field, checkbox, select } from '../forms.js';
 import { loadChannels } from '../data.js';
-import { logoButton, sourceBadges, visibleBox } from '../channelrow.js';
+import { logoButton, logosChanged, sourceBadges, visibleBox } from '../channelrow.js';
 import { channelpediaDialog, mergeData } from '../channelpedia.js';
 import { cleanName, mergeOrder, compareDialog } from '../channelcompare.js';
 import { sourcesDialog, sourceProblems } from '../channelsources.js';
+import { channelLogosDialog } from '../channellogos.js';
 import { helpLink } from './help.js';
 import tr from '../../lang/de.js';
 
@@ -83,6 +84,7 @@ export function channelListTab($body, list, map, reload) {
                { icon: 'plus', text: 'Neue Gruppe …', click: () => groupDialog() },
                { icon: 'tv', text: 'Mit VDR abgleichen …', title: 'Unterschiede zur Kanalliste des Master-VDR zeigen und einzeln übernehmen', click: compareWithVdr },
                { icon: 'down', text: 'Von channelpedia importieren …', title: 'Neue Kanäle und geänderte Empfangsdaten von channelpedia.yavdr.com importieren', click: importDialog },
+               { icon: 'film', text: 'Kanallogos …', title: 'Logos der Kanäle zentral pflegen, vergleichen und auswählen', click: () => channelLogosDialog((changed) => { if (changed) loadLogoState(true); }) },
                { icon: 'refresh', text: 'channelmap.conf neu einlesen', title: 'Der epgd übernimmt von Hand geänderte EPG-Quellen', click: reloadMap }]),
             $save),
          $('<div class="ch-head">').append(head.$el))),
@@ -590,7 +592,16 @@ export function channelListTab($body, list, map, reload) {
    setDirty(false);
    renderList();
 
-   get('data/missinglogos').then((res) => { noLogo = new Set(res.channels); renderList(); }).catch(() => { /* older epghttpd */ });
+   // fresh: the logos have changed, don't take them from the cache of the browser
+
+   function loadLogoState(fresh) {
+      if (fresh)
+         logosChanged();
+
+      get('data/missinglogos').then((res) => { noLogo = new Set(res.channels); renderList(); }).catch(() => { /* older epghttpd */ });
+   }
+
+   loadLogoState();
 
    const warn = (ev) => { if (dirty || mapChanges.size || others.some((i) => i.removed)) { ev.preventDefault(); ev.returnValue = ''; } };
    window.addEventListener('beforeunload', warn);

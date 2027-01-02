@@ -372,6 +372,8 @@ export const sections = [
                    des OSD, er wird hier nur angezeigt.</li>
                <li>Rechts stehen die Quellen des Kanals mit ihrem Merge-Wert aus der channelmap
                    (0 kein Merge, 1 führend, 2 Fallback, 3 Fallback + Bilder, siehe <i>EPG Merge</i>).</li>
+               <li><b>Kanallogos</b> (im Menü <i>Aktionen</i>): Mit zentraler Kanalliste lassen sich die Logos zentral pflegen und an die
+                   VDRs verteilen, siehe <a href="#help?t=chLogos">Kanallogos</a>.</li>
                <li><b>EPG-Quellen</b>: Das Stift-Symbol eines Kanals ordnet ihm die Quellen zu, mit der ID des Kanals beim Anbieter,
                    Merge und VPS. Für tvm und sngtv holt der epgd täglich deren Kanallisten: das ID-Feld sucht darin nach Name
                    oder ID, die besten Treffer für den Kanal stehen oben. Kanäle ohne Zuordnung sind markiert, die Auswahl <i>Ohne EPG-Quelle</i> neben dem Filter zeigt nur diese. Beim Speichern
@@ -419,6 +421,52 @@ export const sections = [
                    Text) übernommen werden.</li>
             </ul>
          </div>
+         <div id="h_chLogos">
+            <h4>Kanallogos</h4>
+            <p>Zu finden unter <i>Kanäle › Aktionen › Kanallogos</i>, nur mit zentraler Kanalliste. Jede Änderung wird sofort
+            gespeichert und gilt für das Web-Interface, für die VDRs erst nach dem <i>Ausrollen</i>.</p>
+            <h5>Der Reihe nach</h5>
+            <ol>
+               <li><b>Bisherige importieren</b>: übernimmt die Logos aus dem bisherigen Logo-Verzeichnis in die Datenbank, auch die
+                   früherer Kanäle, die noch in Aufnahmen oder der Liste erledigter Timer vorkommen. Bereits importierte bleiben unverändert.</li>
+               <li><b>Neue laden</b>: Der epgd lädt die Logos der Kanäle aus dem Internet (Adresse unter <i>Einstellungen › System</i>).
+                   Danach geschieht das wöchentlich und nach Änderungen der Kanalliste von selbst.</li>
+               <li><b>Auswählen</b>: Ein Klick auf ein Logo wählt es für den Kanal aus, das verwendete ist markiert. Für alle auf einmal:
+                   <i>Alle bisherigen behalten</i> und <i>Alle passenden neuen</i> (ohne die zu prüfenden).</li>
+               <li><b>Logos zentral pflegen</b> einschalten: Erst damit verwendet das Web-Interface diese Logos, sonst weiter
+                   die aus dem Logo-Verzeichnis.</li>
+               <li><b>Ausrollen</b>: gibt die verwendeten Logos für die VDRs frei.</li>
+            </ol>
+            <h5>Auswahl</h5>
+            <ul>
+               <li><b>Bisher</b> ist das importierte, <b>Neu</b> das aus dem Internet und <b>Eigenes</b> ein mit dem Plus-Symbol hochgeladenes Logo
+                   (SVG oder PNG).</li>
+               <li>Ohne Auswahl gilt das eigene, dann das bisherige, zuletzt das neue, dieses nur, wenn sein Name zum Kanal passt.</li>
+               <li><b>Fassung der neuen Logos</b>: gilt für alle neuen Logos, in Klammern die Zahl der Kanäle, für die es sie gibt. Fehlt sie,
+                   wird <i>Standard</i> verwendet. Ausnahmen lassen sich am Kanal einstellen (<i>wie oben</i> folgt der allgemeinen Fassung).</li>
+               <li><b>prüfen</b>: Der Name des neuen Logos passt nicht zum Kanal, oder der Kanal wurde seit der Auswahl umbenannt. Neue
+                   Sender übernehmen oft die Kanal-ID eines alten. Nach einer Auswahl verschwindet die Markierung.</li>
+               <li>Wird ein Kanal aus der Kanalliste entfernt, bleibt sein Logo für alte Aufnahmen und erledigte Timer erhalten.</li>
+            </ul>
+            <h5>Verteilung an die VDRs</h5>
+            <ul>
+               <li>Je VDR unter <i>Einstellungen › VDRs</i> mit <i>Kanallogos auf diesen VDR schreiben</i> einschalten. Der Schalter erscheint,
+                   sobald der VDR ein epg2vdr hat, das Logos schreiben kann.</li>
+               <li>Das <b>Logo-Verzeichnis</b> muss leer sein oder von epg2vdr stammen, fremde Dateien werden weder überschrieben noch gelöscht.
+                   Ohne Angabe gilt die Vorgabe von epg2vdr. Nach einem Wechsel bleibt das alte Verzeichnis bestehen.</li>
+               <li>Die Dateien heißen wie die Kanal-ID, dazu gibt es Links mit dem Namen des Kanals. Skins und Plugins müssen auf das
+                   Verzeichnis eingestellt werden (danach den VDR neu starten), aber erst, wenn die Logos dort liegen. Beispiel für das
+                   Verzeichnis <code>/var/cache/vdr/channellogos</code>, Dateien in <code>/etc/vdr/conf.d</code>:
+                  <ul>
+                     <li>skindesigner (<code>50-skindesigner.conf</code>): <code>--logopath=/var/cache/vdr/channellogos</code></li>
+                     <li>osd2web (<code>50-osd2web.conf</code>): <code>-l /var/cache/vdr/channellogos</code> und zusätzlich <code>-i</code>
+                         (Suche nach der Kanal-ID, sonst fehlen die Logos von Kanälen mit „/“ im Namen)</li>
+                  </ul></li>
+               <li><b>Neustart des VDR</b>: skindesigner behält geladene Logos im Speicher. Ein <i>geändertes</i> Logo erscheint im OSD deshalb
+                   erst nach einem Neustart des VDR, das Logo eines Kanals, der bisher keines hatte, auch ohne. osd2web und das
+                   Web-Interface brauchen keinen Neustart.</li>
+            </ul>
+         </div>
          <div id="h_optVdrs">
             <h4>VDRs</h4>
             <ul>
@@ -432,6 +480,8 @@ export const sections = [
                    <i>Kanäle</i> gepflegten Liste. Kanäle, die nicht in der Liste
                    stehen, kommen ans Ende in die Gruppe <i>Lokal</i>. Der vorherige Stand liegt auf dem VDR neben der channels.conf als
                    <code>channels.conf.epg2vdr.bak</code>.</li>
+               <li><b>Kanallogos auf diesen VDR schreiben</b>: Der VDR übernimmt die ausgerollten Logos,
+                   siehe <a href="#help?t=chLogos">Kanallogos</a>.</li>
                <li><b>Kanäle löschen, die nicht in der zentralen Kanalliste stehen</b>: Nur Kanäle, deren Quelle (z.B. S19.2E) in der
                    Liste vorkommt. Kanäle mit Timer, der laufende Kanal und gerade übertragene bleiben, bis sie frei sind.
                    Wäre mehr als ein Viertel der Kanäle betroffen, löscht der VDR nichts und die Karte bietet

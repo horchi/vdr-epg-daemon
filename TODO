@@ -31,13 +31,15 @@ Erste Spalte 'Backend', Zweite Spalte 'Frontend'
    In epghttpd per WebSocket (MHD upgrade) + forkpty(ssh) + xterm.js nur mit Login und eigenem Benutzerrecht, möglichst HTTPS
    Nur über Konfig Option aktivierbar
 
-++ Kanallogos zentral pflegen und an die VDRs verteilen (Logo-Verzeichnis inkl. eigener Logos in custom/ und Links)
-    - klären: Weg der Verteilung und Zielverzeichnis je VDR (skindesigner)
-
 -----------------------------------
  Fertig:
 -----------------------------------
 
+== Kanallogos zentral pflegen und an die VDRs verteilen (nur mit zentraler Kanalliste)
+    - Tabellen channellogos (eigene, importierte und von picons geladene Logos), channellogosel (Auswahl), channellogorel (ausgerollt)
+    - epgd lädt die Logos von picons (wöchentlich, bei Änderung der Kanalliste oder auf Anforderung), Logos früherer Kanäle bleiben erhalten
+    - WEBIF: Dialog auf der Kanäle-Seite (importieren, laden, auswählen, hochladen, ausrollen), auf der VDRs-Seite Schalter und Verzeichnis je VDR
+    - epg2vdr schreibt sie in das Verzeichnis (SVDRP LOGOS + Prüfung alle 5 Min.), Dateiname Kanal-ID, dazu Links mit dem Namen
 == channelmap (Zuordnung der EPG Quellen zu den Kanälen) im WEBIF auf der Kanäle-Seite bearbeiten
     - Original bleibt /etc/epgd/channelmap.conf, epghttpd ändert nur die betroffenen Zeilen, epgd lädt sie danach neu (SIGURG)
 == Halbautomatischer Abgleich mit yavdr channel Quelle (Import von channelpedia auf der Kanäle-Seite)

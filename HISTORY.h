@@ -4,7 +4,7 @@
  * -----------------------------------
  */
 
-#define _VERSION     "1.4.55"
+#define _VERSION     "1.4.56"
 #define VERSION_DATE "01.01.2027"
 #define DB_API       9
 
@@ -16,6 +16,12 @@
 
 /*
  * ------------------------------------
+
+2027-01-01: version 1.4.56 (horchi)
+   - Added: webif, central maintenance of the channel logos and roll out to the VDRs (needs epg2vdr 1.2.39)
+   - Change: webif, blue 'already recorded' mark if the event is only in the done list
+   - Bugfix: webif, missing 'already recorded' mark for existing recordings
+   - Bugfix: epgd, actions and changed settings of the webif did not always reach the epgd
 
 2027-01-01: version 1.4.55 (horchi)
    - Added: webif, show, check and change the VDR setup option 'Update channels' (needs epg2vdr 1.2.38)

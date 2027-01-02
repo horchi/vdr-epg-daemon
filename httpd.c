@@ -100,6 +100,7 @@ cEpgHttpd::UserRight cEpgHttpd::userrights[] =
    { "/data/channelmap",        umConfigEdit             },
    { "/data/vdr-channellist",   umConfigEdit             },
    { "/data/missinglogos",      umConfigEdit             },
+   { "/data/channellogos",      umConfigEdit             },
 
    // data store
 
@@ -109,6 +110,12 @@ cEpgHttpd::UserRight cEpgHttpd::userrights[] =
    { "/data/save-channelmap",   umConfigEdit             },
    { "/data/init-channellist",  umConfigEdit             },
    { "/data/reload-channelmap", umConfigEdit             },
+   { "/data/save-channellogos", umConfigEdit             },
+   { "/data/upload-channellogo", umConfigEdit            },
+   { "/data/import-channellogos", umConfigEdit           },
+   { "/data/load-channellogos", umConfigEdit             },
+   { "/data/release-channellogos", umConfigEdit          },
+   { "/data/save-vdrlogos",     umConfigEdit             },
    { "/data/save-vdr",          umConfigEdit             },
    { "/data/delete-timerjobs",  umTimerEdit              },
    { "/data/store-donetimers",  umTimerEdit              },
@@ -392,6 +399,15 @@ int cEpgHttpd::initDb()
 
    channelListDb = new cDbTable(connection, "channellist");
    if (channelListDb->open() != success) return fail;
+
+   channelLogoDb = new cDbTable(connection, "channellogos");
+   if (channelLogoDb->open() != success) return fail;
+
+   channelLogoSelDb = new cDbTable(connection, "channellogosel");
+   if (channelLogoSelDb->open() != success) return fail;
+
+   channelLogoRelDb = new cDbTable(connection, "channellogorel");
+   if (channelLogoRelDb->open() != success) return fail;
 
    imageDb = new cDbTable(connection, "images");
    if (imageDb->open() != success) return fail;
@@ -1046,6 +1062,37 @@ int cEpgHttpd::initDb()
 
    status += selectDoneVersion->prepare();
 
+   // select title, shorttext, episodecompshortname, episodecomppartname, channelid, eventid
+   //   from recordinglist
+   //   where (state not in ('D','R') or state is null)
+
+   selectRecordingKeys = new cDbStatement(recordingListDb);
+
+   selectRecordingKeys->build("select ");
+   selectRecordingKeys->bind("TITLE", cDBS::bndOut);
+   selectRecordingKeys->bind("SHORTTEXT", cDBS::bndOut, ", ");
+   selectRecordingKeys->bind("EPISODECOMPSHORTNAME", cDBS::bndOut, ", ");
+   selectRecordingKeys->bind("EPISODECOMPPARTNAME", cDBS::bndOut, ", ");
+   selectRecordingKeys->bind("CHANNELID", cDBS::bndOut, ", ");
+   selectRecordingKeys->bind("EVENTID", cDBS::bndOut, ", ");
+   selectRecordingKeys->build(" from %s where (%s not in ('D','R') or %s is null)", recordingListDb->TableName(),
+                              recordingListDb->getField("STATE")->getDbName(),
+                              recordingListDb->getField("STATE")->getDbName());
+
+   status += selectRecordingKeys->prepare();
+
+   // select count(starttime), max(updsp)
+   //   from recordinglist
+
+   selectRecordingVersion = new cDbStatement(recordingListDb);
+
+   selectRecordingVersion->build("select ");
+   selectRecordingVersion->bind("STARTTIME", cDBS::bndOut, "count(");
+   selectRecordingVersion->bind("UPDSP", cDBS::bndOut, "), max(");
+   selectRecordingVersion->build(") from %s", recordingListDb->TableName());
+
+   status += selectRecordingVersion->prepare();
+
    // select channelname
    //    from channelmap
    //    where channelid = ?
@@ -1112,6 +1159,80 @@ int cEpgHttpd::initDb()
    selectListById->bind("CHANNELID", cDBS::bndIn | cDBS::bndSet);
 
    status += selectListById->prepare();
+
+   // channel logos (without the image) and their selection, all or by channelid
+
+   selectAllLogos = new cDbStatement(channelLogoDb);
+
+   selectAllLogos->build("select ");
+   selectAllLogos->bind("CHANNELID", cDBS::bndOut);
+   selectAllLogos->bind("SOURCE", cDBS::bndOut, ", ");
+   selectAllLogos->bind("VARIANT", cDBS::bndOut, ", ");
+   selectAllLogos->bind("FORMAT", cDBS::bndOut, ", ");
+   selectAllLogos->bind("NAME", cDBS::bndOut, ", ");
+   selectAllLogos->bind("CHANNELNAME", cDBS::bndOut, ", ");
+   selectAllLogos->bind("MATCHING", cDBS::bndOut, ", ");
+   selectAllLogos->bind("UPDSP", cDBS::bndOut, ", ");
+   selectAllLogos->build(" from %s", channelLogoDb->TableName());
+
+   status += selectAllLogos->prepare();
+
+   selectLogosById = new cDbStatement(channelLogoDb);
+
+   selectLogosById->build("select ");
+   selectLogosById->bind("CHANNELID", cDBS::bndOut);
+   selectLogosById->bind("SOURCE", cDBS::bndOut, ", ");
+   selectLogosById->bind("VARIANT", cDBS::bndOut, ", ");
+   selectLogosById->bind("FORMAT", cDBS::bndOut, ", ");
+   selectLogosById->bind("NAME", cDBS::bndOut, ", ");
+   selectLogosById->bind("CHANNELNAME", cDBS::bndOut, ", ");
+   selectLogosById->bind("MATCHING", cDBS::bndOut, ", ");
+   selectLogosById->bind("UPDSP", cDBS::bndOut, ", ");
+   selectLogosById->build(" from %s where ", channelLogoDb->TableName());
+   selectLogosById->bind("CHANNELID", cDBS::bndIn | cDBS::bndSet);
+
+   status += selectLogosById->prepare();
+
+   selectAllLogoSel = new cDbStatement(channelLogoSelDb);
+
+   selectAllLogoSel->build("select ");
+   selectAllLogoSel->bind("CHANNELID", cDBS::bndOut);
+   selectAllLogoSel->bind("SOURCE", cDBS::bndOut, ", ");
+   selectAllLogoSel->bind("VARIANT", cDBS::bndOut, ", ");
+   selectAllLogoSel->bind("LOGONAME", cDBS::bndOut, ", ");
+   selectAllLogoSel->bind("CHANNELNAME", cDBS::bndOut, ", ");
+   selectAllLogoSel->bind("UPDSP", cDBS::bndOut, ", ");
+   selectAllLogoSel->build(" from %s", channelLogoSelDb->TableName());
+
+   status += selectAllLogoSel->prepare();
+
+   selectLogoSelById = new cDbStatement(channelLogoSelDb);
+
+   selectLogoSelById->build("select ");
+   selectLogoSelById->bind("CHANNELID", cDBS::bndOut);
+   selectLogoSelById->bind("SOURCE", cDBS::bndOut, ", ");
+   selectLogoSelById->bind("VARIANT", cDBS::bndOut, ", ");
+   selectLogoSelById->bind("LOGONAME", cDBS::bndOut, ", ");
+   selectLogoSelById->bind("CHANNELNAME", cDBS::bndOut, ", ");
+   selectLogoSelById->bind("UPDSP", cDBS::bndOut, ", ");
+   selectLogoSelById->build(" from %s where ", channelLogoSelDb->TableName());
+   selectLogoSelById->bind("CHANNELID", cDBS::bndIn | cDBS::bndSet);
+
+   status += selectLogoSelById->prepare();
+
+   // released logos, without the image
+
+   selectLogoRel = new cDbStatement(channelLogoRelDb);
+
+   selectLogoRel->build("select ");
+   selectLogoRel->bind("CHANNELID", cDBS::bndOut);
+   selectLogoRel->bind("NAME", cDBS::bndOut, ", ");
+   selectLogoRel->bind("SOURCE", cDBS::bndOut, ", ");
+   selectLogoRel->bind("VARIANT", cDBS::bndOut, ", ");
+   selectLogoRel->bind("LOGOUPDSP", cDBS::bndOut, ", ");
+   selectLogoRel->build(" from %s", channelLogoRelDb->TableName());
+
+   status += selectLogoRel->prepare();
 
    // select name, ip, svdrp from vdrs
    //    where state = 'attached' and svdrp > 0 and master = 'Y'
@@ -1376,6 +1497,11 @@ int cEpgHttpd::exitDb()
    delete updateMapByList;           updateMapByList = 0;
    delete selectChannelList;         selectChannelList = 0;
    delete selectListById;            selectListById = 0;
+   delete selectAllLogos;            selectAllLogos = 0;
+   delete selectLogosById;           selectLogosById = 0;
+   delete selectAllLogoSel;          selectAllLogoSel = 0;
+   delete selectLogoSelById;         selectLogoSelById = 0;
+   delete selectLogoRel;             selectLogoRel = 0;
    delete selectMasterVdr;           selectMasterVdr = 0;
    delete updateTimerAName;          updateTimerAName = 0;
    delete updateDoneAName;           updateDoneAName = 0;
@@ -1393,6 +1519,8 @@ int cEpgHttpd::exitDb()
    delete selectPendingTimerActions; selectPendingTimerActions = 0;
    delete selectDoneKeys;            selectDoneKeys = 0;
    delete selectDoneVersion;         selectDoneVersion = 0;
+   delete selectRecordingKeys;       selectRecordingKeys = 0;
+   delete selectRecordingVersion;    selectRecordingVersion = 0;
    delete selectActiveVdrs;          selectActiveVdrs = 0;
    delete selectRecordingDirs;       selectRecordingDirs = 0;
    delete selectRecordingByPath;     selectRecordingByPath = 0;
@@ -1409,6 +1537,9 @@ int cEpgHttpd::exitDb()
    delete useeventsDb;               useeventsDb = 0;
    delete mapDb;                     mapDb = 0;
    delete channelListDb;             channelListDb = 0;
+   delete channelLogoDb;             channelLogoDb = 0;
+   delete channelLogoSelDb;          channelLogoSelDb = 0;
+   delete channelLogoRelDb;          channelLogoRelDb = 0;
    delete imageDb;                   imageDb = 0;
    delete imageRefDb;                imageRefDb = 0;
    delete movieDb;                   movieDb = 0;
@@ -1705,6 +1836,8 @@ int cEpgHttpd::performDataRequest(MHD_Connection* tcp, const char* url, MemorySt
          statusCode = doVdrChannelList(tcp, response);
       else if (strcmp(method, "missinglogos") == 0)
          statusCode = doMissingLogos(tcp, response);
+      else if (strcmp(method, "channellogos") == 0)
+         statusCode = doChannelLogos(tcp, response);
       else if (strcmp(method, "users") == 0)
          statusCode = doUsers(tcp, response);
       else if (strcmp(method, "updatesearchtimer") == 0)
@@ -1907,6 +2040,18 @@ int cEpgHttpd::performPostData(const char* url, MemoryStruct* data)
          statusCode = initChannelList(jInData, response);
       else if (strcmp(url, "/data/reload-channelmap") == 0)
          statusCode = reloadChannelMap(jInData, response);
+      else if (strcmp(url, "/data/save-channellogos") == 0)
+         statusCode = saveChannelLogos(jInData, response);
+      else if (strcmp(url, "/data/upload-channellogo") == 0)
+         statusCode = uploadChannelLogo(jInData, response);
+      else if (strcmp(url, "/data/import-channellogos") == 0)
+         statusCode = importChannelLogos(jInData, response);
+      else if (strcmp(url, "/data/load-channellogos") == 0)
+         statusCode = loadChannelLogos(jInData, response);
+      else if (strcmp(url, "/data/release-channellogos") == 0)
+         statusCode = releaseChannelLogos(jInData, response);
+      else if (strcmp(url, "/data/save-vdrlogos") == 0)
+         statusCode = saveVdrLogos(jInData, response);
       else if (strcmp(url, "/data/login") == 0)
          statusCode = doLogin(jInData, response);
       else if (strcmp(url, "/data/markmessages") == 0)
@@ -2138,6 +2283,11 @@ MHD_Result cEpgHttpd::dispatcher(void* cls, MHD_Connection* tcp,
    {
       addHeaderItem(response, "Last-Modified", l2HttpTime(data.modTime).c_str());
       addHeaderItem(response, "Content-Type", data.contentType);
+
+      // logos loaded from outside or uploaded, no scripts if opened directly
+
+      if (strcmp(data.contentType, "image/svg+xml") == 0)
+         addHeaderItem(response, "Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
    }
 
    if (statusCode == MHD_HTTP_FOUND)

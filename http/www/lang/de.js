@@ -166,6 +166,7 @@ export default {
         eventDetail: {
             record: "Aufnehmen",
             repeat: "Wiederholungen",
+            recordingExists: 'Aufnahme vorhanden',
             alreadyRecorded: 'bereits aufgezeichnet',
             plannedOther: 'Timer für eine andere Ausstrahlung geplant',
             markRecorded: 'Als bereits aufgezeichnet markieren',
@@ -288,7 +289,7 @@ export default {
                     { label: "Serien (eplists)", params: ['seriesEnabled', 'seriesUrl', 'seriesPort', 'seriesMail', 'seriesStoreToFs'] },
                     { label: "Scraper (TheTVDB, TheMovieDB)", params: ['scrapEpg', 'scrapRecordings', 'scrapMovieDbApiKey'] },
                     { label: "Timer und Aufnahmen", params: ['manualTimer2Done', 'timerJobFailedHistory', 'recCompleteMinPct', 'recCompleteMinPctVps', 'recCheckLateManualTimer', 'recMaxInterruption'] },
-                    { label: "Kanallogos", params: ['logoPath', 'logoSuffix', 'logoById', 'logoUpperCase', 'logoShowName'] },
+                    { label: "Kanallogos", params: ['logoPath', 'logoSuffix', 'logoById', 'logoUpperCase', 'logoShowName', 'channelLogoUrl'] },
                     { label: "Streaming im Browser", params: ['liveStreamUrl', 'streamEncoder', 'streamX264Preset', 'streamMaxHeight', 'hlsPath'] },
                     { label: "Allgemein", params: ['messageHistory', 'mailScript', 'vdrStartScript', 'netDevice', 'cachePath', 'eloquence'] }
                 ],
@@ -326,6 +327,7 @@ export default {
                     logoById: "Kanallogos über die Kanal-ID statt den Namen suchen",
                     logoUpperCase: "Dateinamen der Kanallogos in Großbuchstaben",
                     logoShowName: "Kanalname neben dem Logo anzeigen",
+                    channelLogoUrl: "Adresse der zentralen Kanallogos (picons)",
                     cachePath: "Cache-Verzeichnis des epgd (leer = CachePath der epgd.conf)",
                     hlsPath: "Verzeichnis für Browser-Streams (leer = /var/tmp/epghttpd-hls)",
                     mailScript: "Skript für den Mailversand",
@@ -354,6 +356,7 @@ export default {
                     netDevice: "Name der Schnittstelle, z.B. eth0 (leer = automatisch)",
                     logoPath: "absoluter Pfad auf dem epgd-Host, höchstens 150 Zeichen (leer = Standard)",
                     logoSuffix: "1 bis 5 Zeichen, z.B. png",
+                    channelLogoUrl: "muss mit http:// oder https:// beginnen, dort liegen srp.index und logos/",
                     timerJobFailedHistory: "eine Zahl von 0 bis 999",
                     timerWakeupHours: "eine Zahl von 0 bis 999",
                     messageHistory: "eine Zahl von 0 bis 9999",

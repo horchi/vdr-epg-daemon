@@ -30,6 +30,13 @@ export function visibleBox(onChange) {
    };
 }
 
+// after changes of the logos: new urls, the browser keeps the images some minutes
+
+let logoStamp;
+
+export const logosChanged = () => { logoStamp = Date.now(); };
+const logoUrl = (params) => mediaUrl(state.profile.channelLogoPath, logoStamp ? { ...params, t: logoStamp } : params);
+
 // channel logo, click shows how it is looked up (file, path, ...)
 
 export function logoButton(r) {
@@ -38,7 +45,7 @@ export function logoButton(r) {
    const $none = () => $('<span class="ch-logo-none">').html(icon('alert'));
 
    if (r.name)
-      $btn.append($('<img loading="lazy" alt="">').attr('src', mediaUrl(state.profile.channelLogoPath, { maxW: 70, maxH: 50, id: r.id }))
+      $btn.append($('<img loading="lazy" alt="">').attr('src', logoUrl({ maxW: 70, maxH: 50, id: r.id }))
          .on('error', function () { $(this).replaceWith($none()); }));
    else
       $btn.append($none());
@@ -59,11 +66,15 @@ async function logoDialog(r) {
    dialog({
       title: 'Logo: ' + (r.name || r.id), cls: 'dlg-wide',
       content: $('<div class="logo-info">').append(
-         info.file ? $('<div class="logo-info-img">').append($('<img alt="">').attr('src', mediaUrl(state.profile.channelLogoPath, { maxW: 300, maxH: 200, id: r.id })))
+         info.file || info.central ? $('<div class="logo-info-img">').append($('<img alt="">').attr('src', logoUrl({ maxW: 300, maxH: 200, id: r.id })))
                    : $('<p class="logo-info-missing">').append(icon('alert'), $('<span>').text(!info.key ? 'Kein Logo – der Kanal hat keinen Namen.' : 'Kein Logo gefunden.')),
          $('<table class="logo-info-kv">').append(
             kv('Kanal-ID', mono(info.channelid)),
             kv('Name', info.name || '–'),
+            info.central ? [
+               kv('Quelle', 'zentrale Logos (' + ({ custom: 'eigenes', import: 'importiert', picons: 'aus dem Internet geladen' }[info.central.source] || info.central.source) + ')'),
+               kv('Logo', mono(info.central.name + (info.central.source === 'picons' ? '.' + info.central.variant + '.' + info.central.format : ''))),
+               kv('Geändert', formatDateTime(info.central.modtime))] : [
             kv('Suche nach', (info.byId ? 'Kanal-ID' : 'Name') + (info.upperCase ? ', Großbuchstaben' : ', Kleinbuchstaben')),
             kv('Schlüssel', info.key !== undefined ? mono(info.key) : null),
             kv('Verzeichnis', mono(info.dir)),
@@ -73,7 +84,7 @@ async function logoDialog(r) {
             kv('Größe', size),
             kv('Geändert', info.modtime ? formatDateTime(info.modtime) : null),
             kv('Gesucht', info.tried?.length ? $('<ul class="logo-info-tried">').append(info.tried.map((t) =>
-               $('<li>').toggleClass('dim', !t.exists).append(t.exists ? icon('check') : icon('close'), mono(t.path)))) : null))),
+               $('<li>').toggleClass('dim', !t.exists).append(t.exists ? icon('check') : icon('close'), mono(t.path)))) : null)])),
       buttons: [{ text: tr.close }]
    });
 }

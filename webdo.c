@@ -721,9 +721,14 @@ int cEpgHttpd::doMissingLogos(MHD_Connection* tcp, json_t* obj)
 
    selectChannelList->freeResult();
 
+   const bool central = centralLogos();
+
    for (const auto& [id, name] : names)
    {
-      if (findLogo(id.c_str(), name).empty())
+      cChannelLogo::Logo logo;
+      time_t modTime {0};
+
+      if (!(central && findCentralLogo(id.c_str(), logo, modTime)) && findLogo(id.c_str(), name).empty())
          json_array_append_new(oChannels, json_string(id.c_str()));
    }
 
@@ -747,6 +752,40 @@ int cEpgHttpd::doChannelLogo(MHD_Connection* tcp, json_t* obj, MemoryStruct* dat
    if (isEmpty(id))
       return buildResponse(obj, MHD_HTTP_NOT_FOUND, "Missing channel id in request");
 
+   // one of the central logos, for the selection
+
+   const char* source = getStrParameter(tcp, "source", "");
+
+   if (!isEmpty(source))
+   {
+      if (centralLogoImage(id, source, getStrParameter(tcp, "variant", cChannelLogo::defaultVariant), data) != success)
+         return buildResponse(obj, MHD_HTTP_NOT_FOUND, "Logo for '%s' not found", id);
+
+      data->modTime = time(0);
+
+      return MHD_HTTP_OK;
+   }
+
+   long int logoStamp {0};
+   getParameter("epgd", "channelLogoStamp", logoStamp);
+
+   if (centralLogos())
+   {
+      cChannelLogo::Logo logo;
+      time_t modTime {0};
+
+      if (findCentralLogo(id, logo, modTime))
+      {
+         data->modTime = std::max(modTime, (time_t)logoStamp);
+
+         if (data->expireAt && data->modTime <= data->expireAt)
+            return MHD_HTTP_OK;                                       // not modified
+
+         if (centralLogoImage(id, logo.source.c_str(), logo.variant.c_str(), data) == success)
+            return MHD_HTTP_OK;
+      }
+   }
+
    std::string name = getChannelName(id);
 
    if (!name.empty())
@@ -762,7 +801,7 @@ int cEpgHttpd::doChannelLogo(MHD_Connection* tcp, json_t* obj, MemoryStruct* dat
          return buildResponse(obj, MHD_HTTP_NOT_FOUND, "Logo for '%s' not found", id);
       }
 
-      data->modTime = fileModTime(path);
+      data->modTime = std::max(fileModTime(path), (time_t)logoStamp);
 
       tell(eloDetail, "file: %s; expire: %s", l2pTime(data->modTime).c_str(), l2pTime(data->expireAt).c_str());
 
@@ -832,6 +871,24 @@ int cEpgHttpd::doChannelLogoInfo(MHD_Connection* tcp, json_t* obj)
 
    if (realpath(dir.c_str(), real))
       json_object_set_new(obj, "dirTarget", json_string(real));
+
+   if (centralLogos())
+   {
+      cChannelLogo::Logo logo;
+      time_t modTime {0};
+
+      if (findCentralLogo(id, logo, modTime))
+      {
+         json_t* oCentral = json_object();
+
+         json_object_set_new(oCentral, "source", json_string(logo.source.c_str()));
+         json_object_set_new(oCentral, "variant", json_string(logo.variant.c_str()));
+         json_object_set_new(oCentral, "name", json_string(logo.name.c_str()));
+         json_object_set_new(oCentral, "format", json_string(logo.format.c_str()));
+         json_object_set_new(oCentral, "modtime", json_integer(logo.updsp));
+         json_object_set_new(obj, "central", oCentral);
+      }
+   }
 
    if (!logoById && name.empty())
       return MHD_HTTP_OK;               // no name -> no logo
@@ -1313,6 +1370,11 @@ int cEpgHttpd::doVdrs(MHD_Connection* tcp, json_t* obj)
    getParameter("epgd", "channelListVersion", listVersion);
    json_object_set_new(obj, "channellistversion", json_integer(listVersion));
 
+   long int logoVersion {0};
+   getParameter("epgd", "channelLogoVersion", logoVersion);
+   json_object_set_new(obj, "logoversion", json_integer(logoVersion));
+   json_object_set_new(obj, "centrallogos", json_boolean(centralLogos()));
+
    getParameter("epgd", "vdrStartScript", script, sizeof(script));
    json_object_set_new(obj, "vdrstart", json_integer(!isEmpty(script)));
    json_object_set_new(obj, "vdrs", oVdrs);
@@ -1701,7 +1763,7 @@ int cEpgHttpd::doEvent(MHD_Connection* tcp, json_t* obj, MemoryStruct* data)
    // the 'done' state (recorded / planned) is part of the event as well
 
    updateDoneCache();
-   data->modTime = std::max(data->modTime, (time_t)doneCacheUpdSp);
+   data->modTime = std::max({ data->modTime, (time_t)doneCacheUpdSp, (time_t)doneCacheRecUpdSp });
 
    // the picture may be replaced without changing the event (channelmap merge 3),
    //  so its reference has to be part of the modification time as well
@@ -1786,6 +1848,9 @@ int cEpgHttpd::doEvent(MHD_Connection* tcp, json_t* obj, MemoryStruct* data)
 
       if (char ds = getDoneState())
          json_object_set_new(oEvtData, "donestate", json_stringn(&ds, 1));
+
+      if (recordingExists())
+         json_object_set_new(oEvtData, "recexists", json_true());
 
       // epispode data
 
@@ -1973,6 +2038,9 @@ int cEpgHttpd::doEvents(MHD_Connection* tcp, json_t* obj)
 
          if (char ds = getDoneState())
             json_object_set_new(oEvtData, "donestate", json_stringn(&ds, 1));
+
+         if (recordingExists())
+            json_object_set_new(oEvtData, "recexists", json_true());
 
          json_array_append_new(oEvent, oEvtData);
       }
@@ -2193,6 +2261,7 @@ int cEpgHttpd::doDoneTimer(MHD_Connection* tcp, json_t* obj)
 //     repeat check by 'title' and 'folge' (comptitle / compshorttext or the
 //     episode names). Events without shorttext match only for movies,
 //     beside that the airing itself (channel and start time) matches always.
+//     The keys of the existing recordings are held separately (recordingCache).
 //***************************************************************************
 
 static std::string doneCompShort(const char* title, const char* shorttext)
@@ -2211,6 +2280,11 @@ static std::string doneCompShort(const char* title, const char* shorttext)
 static std::string doneAiringKey(const char* channelid, long starttime)
 {
    return std::string("@") + (channelid ? channelid : "") + '\t' + std::to_string(starttime);
+}
+
+static std::string doneEventKey(const char* channelid, long eventid)
+{
+   return std::string("#") + (channelid ? channelid : "") + '\t' + std::to_string(eventid);
 }
 
 static void doneKeysOf(const char* compTitle, const char* epiShortName,
@@ -2251,7 +2325,21 @@ int cEpgHttpd::updateDoneCache()
 
    selectDoneVersion->freeResult();
 
-   if (count == doneCacheCount && updsp == doneCacheUpdSp)
+   recordingListDb->clear();
+
+   if (!selectRecordingVersion->find())
+   {
+      selectRecordingVersion->freeResult();
+      return fail;
+   }
+
+   long recCount = recordingListDb->getIntValue("STARTTIME");
+   long recUpdsp = recordingListDb->getIntValue("UPDSP");
+
+   selectRecordingVersion->freeResult();
+
+   if (count == doneCacheCount && updsp == doneCacheUpdSp
+       && recCount == doneCacheRecCount && recUpdsp == doneCacheRecUpdSp)
       return success;
 
    doneCache.clear();
@@ -2281,8 +2369,37 @@ int cEpgHttpd::updateDoneCache()
 
    selectDoneKeys->freeResult();
 
+   // existing recordings
+
+   recordingCache.clear();
+   recordingListDb->clear();
+
+   for (int f = selectRecordingKeys->find(); f; f = selectRecordingKeys->fetch())
+   {
+      std::vector<std::string> keys;
+      std::string compTitle = recordingListDb->getStrValue("TITLE");
+      std::string compShort = recordingListDb->getStrValue("SHORTTEXT");
+
+      prepareCompressed(compTitle);
+      prepareCompressed(compShort);
+
+      doneKeysOf(compTitle.c_str(), recordingListDb->getStrValue("EPISODECOMPSHORTNAME"),
+                 compShort.c_str(), recordingListDb->getStrValue("EPISODECOMPPARTNAME"),
+                 keys);
+
+      recordingCache.insert(keys.begin(), keys.end());
+
+      if (recordingListDb->getIntValue("EVENTID") > 0)
+         recordingCache.insert(doneEventKey(recordingListDb->getStrValue("CHANNELID"), recordingListDb->getIntValue("EVENTID")));
+   }
+
+   selectRecordingKeys->freeResult();
+   recordingListDb->clear();
+
    doneCacheCount = count;
    doneCacheUpdSp = updsp;
+   doneCacheRecCount = recCount;
+   doneCacheRecUpdSp = recUpdsp;
 
    tell(eloDetail, "Loaded %zu keys of %ld done timers", doneCache.size(), count);
 
@@ -2334,6 +2451,35 @@ char cEpgHttpd::getDoneState()
    }
 
    return result;
+}
+
+//***************************************************************************
+// Recording Exists (for the current useevents row)
+//***************************************************************************
+
+bool cEpgHttpd::recordingExists()
+{
+   if (recordingCache.count(doneEventKey(useeventsDb->getStrValue("CHANNELID"), useeventsDb->getIntValue("USEID"))))
+      return true;
+
+   std::vector<std::string> keys;
+
+   doneKeysOf(useeventsDb->getStrValue("COMPTITLE"), useeventsDb->getStrValue("EPISODECOMPSHORTNAME"),
+              useeventsDb->getStrValue("COMPSHORTTEXT"), useeventsDb->getStrValue("EPISODECOMPPARTNAME"),
+              keys);
+
+   bool movie = useeventsDb->hasValue("CATEGORY", "Spielfilm");
+
+   for (const auto& k : keys)
+   {
+      if (k.back() == '\t' && !movie)              // no shorttext, title only is too vague
+         continue;
+
+      if (recordingCache.count(k))
+         return true;
+   }
+
+   return false;
 }
 
 //***************************************************************************

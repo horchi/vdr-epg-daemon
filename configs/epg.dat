@@ -283,6 +283,66 @@ Index channellist
 }
 
 // ----------------------------------------------------------------
+// Table ChannelLogos
+//  - logos of the channels of the central channel list
+// ----------------------------------------------------------------
+
+Table channellogos
+{
+   CHANNELID            ""                                    channelid    Ascii       50 Primary,
+   SOURCE               "custom, import, picons"              source       Ascii       10 Primary,
+   VARIANT              "default, light, white, dark"         variant      Ascii       20 Primary,
+
+   INSSP                ""                                    inssp        Int          0 Meta,
+   UPDSP                ""                                    updsp        Int          0 Meta,
+
+   FORMAT               "svg, png"                            format       Ascii        4 Data,
+   NAME                 "at the repository or of the file"    name         Ascii      100 Data,
+   CHANNELNAME          "when the logo was stored"            channelname  Ascii      100 Data,
+   MATCHING             "name of logo and channel fits"       matching     UInt         1 Data,
+   ETAG                 "of the download"                     etag         Ascii      100 Data,
+   IMAGE                ""                                    image        Mlob   2000000 Data,
+}
+
+// ----------------------------------------------------------------
+// Table ChannelLogoSel
+//  - logo selected by the user, channels without a row are handled automatically
+// ----------------------------------------------------------------
+
+Table channellogosel
+{
+   CHANNELID            ""                                    channelid    Ascii       50 Primary,
+
+   INSSP                ""                                    inssp        Int          0 Meta,
+   UPDSP                ""                                    updsp        Int          0 Meta,
+
+   SOURCE               "custom, import, picons"              source       Ascii       10 Data,
+   VARIANT              "empty: parameter channelLogoVariant" variant      Ascii       20 Data,
+   LOGONAME             "when selected"                       logoname     Ascii      100 Data,
+   CHANNELNAME          "when selected"                       channelname  Ascii      100 Data,
+}
+
+// ----------------------------------------------------------------
+// Table ChannelLogoRel
+//  - released logos, written to the VDRs by epg2vdr (version: parameter epgd/channelLogoVersion)
+// ----------------------------------------------------------------
+
+Table channellogorel
+{
+   CHANNELID            ""                                    channelid    Ascii       50 Primary,
+
+   INSSP                ""                                    inssp        Int          0 Meta,
+   UPDSP                ""                                    updsp        Int          0 Meta,
+
+   NAME                 "name of the channel"                 name         Ascii      100 Data,
+   SOURCE               "custom, import, picons"              source       Ascii       10 Data,
+   VARIANT              ""                                    variant      Ascii       20 Data,
+   LOGOUPDSP            "updsp of the released logo"          logoupdsp    Int          0 Data,
+   FORMAT               "svg, png"                            format       Ascii        5 Data,
+   IMAGE                ""                                    image        Mlob   2000000 Data,
+}
+
+// ----------------------------------------------------------------
 // Table Vdrs
 // ----------------------------------------------------------------
 
@@ -318,6 +378,11 @@ Table vdrs
    CHANNELSYNC          "bitmask: 1 add+update, 2 sort, 4 delete"  channelsync  UInt  0 Data,
    CHANNELLISTVER       "applied version of the channellist"       channellistver  Int  0 Data,
    CHANNELSYNCSTATE     "result of the last channel sync"          channelsyncstate  Ascii  300 Data,
+
+   LOGOSYNC             "1 write the released logos"               logosync       UInt       0 Data,
+   LOGODIR              "directory of the logos, empty: default"   logodir        Ascii    200 Data,
+   LOGOVER              "applied version of the logos"             logover        Int        0 Data,
+   LOGOSTATE            "result of the last logo sync"             logostate      Ascii    300 Data,
 }
 
 // ----------------------------------------------------------------

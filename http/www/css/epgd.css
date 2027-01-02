@@ -124,6 +124,7 @@ img { max-width: 100%; }
 .badge-tipp { background: var(--accent); color: var(--accent-text); }
 .badge-timer { color: var(--danger); padding: 0; }
 .badge-done { color: var(--ok); padding: 0; }
+.badge-done-only { color: #3b8eea; padding: 0; }
 .badge-planned { color: var(--danger); opacity: .5; padding: 0; }
 
 .progress { height: 4px; border-radius: 2px; background: var(--bg-hover); overflow: hidden; }
@@ -989,6 +990,31 @@ body.login-only > :is(.topbar, .content, .statusbar), body.login-only > dialog:n
 .ch-logo-btn:hover { border-color: var(--border); background: var(--bg); }
 .ch-logo-btn img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .ch-logo-none .icon { width: 16px; height: 16px; opacity: .5; }
+
+/* central channel logos */
+
+.dlg.dlg-logos { width: min(980px, calc(100vw - 24px)); }
+.lg { display: grid; gap: 12px; }
+.lg p { margin: 0; }
+.lg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.btn.lg-loading { opacity: 1; cursor: progress; border-color: var(--accent); }
+.lg-loading .icon { color: var(--accent); animation: lg-spin 1s linear infinite; }
+@keyframes lg-spin { to { transform: rotate(360deg); } }
+.lg-variant { display: flex; align-items: center; gap: 8px; }
+.lg-list { list-style: none; margin: 0; padding: 0; }
+.lg-row { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.lg-name { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 6px; }
+.lg-btns { display: flex; width: 100%; }
+.lg-cards { display: flex; flex-wrap: wrap; gap: 8px; }
+.lg-card { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 132px; padding: 8px; cursor: pointer;
+   background: var(--bg); color: var(--text-dim); border: 2px solid var(--border); border-radius: var(--radius-sm); font: inherit; font-size: 12px; }
+.lg-card:hover { border-color: var(--text-dim); }
+.lg-card.used { border-color: var(--ok); color: var(--text); }
+.lg-card img { width: 100%; height: 50px; object-fit: contain; }
+.lg-exception { display: flex; flex-direction: column; justify-content: center; gap: 4px; font-size: 12px; flex: 0 0 170px; width: 170px; }
+.lg-exception select { width: 100%; }
+.lg-label { display: flex; align-items: center; gap: 4px; }
+.lg-label .icon { width: 14px; height: 14px; color: var(--ok); }
 .ch-central .ch-group-head { align-items: center; min-height: 36px; }
 .ch-central .ch-group-head.dragging { background: var(--bg-elev); box-shadow: var(--shadow); position: relative; z-index: 2; }
 .ch-central.drag-group .ch-item { display: none; }

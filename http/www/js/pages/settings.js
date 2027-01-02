@@ -686,6 +686,8 @@ function vdrsTab($body) {
       $grid);
 
    let canStart = false;          // start script configured
+   let logoVersion = 0;           // released version of the central logos
+   let centralLogos = false;
    let listVersion = 0;           // released version of the central channel list
    let jobs = null;               // pending timer jobs (shown at the epgd while it is busy)
    let pollTimer = null;          // refresh of the epgd card while it is busy (no push from the server)
@@ -704,6 +706,8 @@ function vdrsTab($body) {
          const [data] = await busy(Promise.all([get('data/vdrs?all=1&probe=1'), loadJobs()]));
          canStart = !!data.vdrstart;
          listVersion = data.channellistversion || 0;
+         logoVersion = data.logoversion || 0;
+         centralLogos = !!data.centrallogos;
          const vdrs = Object.entries(data.vdrs || {}).map(([uuid, v]) => ({ uuid, ...v }))
             .sort((a, b) => (a.uuid === 'epgd' ? -1 : b.uuid === 'epgd' ? 1 : 0)
                || (a.state === 'attached' ? 0 : 1) - (b.state === 'attached' ? 0 : 1)
@@ -784,6 +788,9 @@ function vdrsTab($body) {
          add('Kanäle aktualisieren', updateChannelsState(v));
       }
 
+      if (!isEpgd && centralLogos && v.logosync)
+         add('Kanallogos', logoState(v));
+
       if (v.videototal) {
          const used = v.videototal - (v.videofree || 0);
          add('Belegung', $('<div class="vdr-disk">').append(
@@ -796,6 +803,7 @@ function vdrsTab($body) {
             $('<span class="badge vdr-state">').text(isEpgd ? 'epgd' : v.state || '?')),
          $('<dl class="kv">').append(kv),
          !isEpgd && listVersion && v.dbapi >= 9 ? channelSyncOption(v) : null,
+         !isEpgd && centralLogos && v.logostate ? logoOption(v) : null,       // reported by epg2vdr if it is able to write logos
          isEpgd ? $('<div class="btn-row">').append(
             $('<button type="button" class="btn">').attr('title', 'Startet jetzt den EPG-Update-Lauf (Download bei den Providern, Abgleich, ...), sonst automatisch (siehe System › Uhrzeit des täglichen EPG-Updates).\nNur im Zustand standby möglich.')
                .prop('disabled', v.state !== 'standby').append(icon('refresh'), $('<span>').text('EPG-Update starten'))
@@ -928,6 +936,51 @@ function vdrsTab($body) {
       }));
    }
 
+   // logos: state of epg2vdr ('files=78 written=3 ... dir=/path', dir is the last one)
+
+   function logoState(v) {
+      const errors = { foreign: 'das Verzeichnis enthält fremde Dateien, bitte ein leeres angeben', write: 'das Verzeichnis ist nicht beschreibbar', empty: 'keine Logos erhalten', path: 'ungültiges Verzeichnis' };
+      const [, values, dir] = (v.logostate || '').match(/^(.*?) ?(?:dir=(.*))?$/);
+      const res = Object.fromEntries(values.split(' ').filter(Boolean).map((t) => t.split('=')));
+      const $dir = dir ? $('<div class="small dim">').text(dir) : null;
+
+      if (!logoVersion)
+         return $('<span class="state-wait">').text('noch nicht ausgerollt (Kanäle › Aktionen › Kanallogos)');
+
+      if (res.error)
+         return $('<span>').append($('<span class="state-wait">').text('Fehler: ' + (errors[res.error] || res.error)), $dir);
+
+      if (v.logover !== logoVersion)
+         return $('<span class="state-wait">').text('neue Version noch nicht übernommen');
+
+      return $('<span>').append($('<span class="state-ok">').text('aktuell, ' + (res.files || 0) + ' Logos'), $dir);
+   }
+
+   function logoOption(v) {
+      const cb = checkbox('Kanallogos auf diesen VDR schreiben', v.logosync);
+      const $dir = $('<input type="text" maxlength="200" spellcheck="false">').val(v.logodir || '').attr('placeholder', 'Vorgabe von epg2vdr');
+      const $field = field('Logo-Verzeichnis auf dem VDR', $dir).toggle(!!v.logosync);
+
+      const store = async () => {
+         try {
+            await busy(post('data/save-vdrlogos', { uuid: v.uuid, enabled: cb.$cb.prop('checked'), dir: $dir.val().trim() }));
+            toast(tr.dataSaved);
+            setTimeout(() => { if (!stopped) load(); }, 2500);       // time for the VDR to apply it
+         }
+         catch (e) {
+            cb.$cb.prop('checked', !!v.logosync);
+            toastError(e);
+         }
+      };
+
+      cb.$cb.on('change', store);
+      $dir.on('change', store);
+
+      cb.$el.append(helpButton('chLogos'));
+
+      return $('<div class="vdr-sync">').append(cb.$el, $field);
+   }
+
    async function updateEpg() {
       try {
          const res = await busy(get('data/updateepg'));
@@ -977,7 +1030,7 @@ const helpAlias = {
    scrapEpg: 'scrap', scrapRecordings: 'scrap', scrapMovieDbApiKey: 'scrap',
    hlsPath: 'cachePath',
    recCompleteMinPctVps: 'recCompleteMinPct',
-   logoPath: 'logo', logoSuffix: 'logo', logoById: 'logo', logoUpperCase: 'logo', logoShowName: 'logo'
+   logoPath: 'logo', logoSuffix: 'logo', logoById: 'logo', logoUpperCase: 'logo', logoShowName: 'logo', channelLogoUrl: 'logo'
 };
 
 // what a valid value of the parameter looks like

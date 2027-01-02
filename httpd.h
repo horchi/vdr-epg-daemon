@@ -31,6 +31,7 @@
 #include <vector>
 
 #include "channelmapfile.h"
+#include "channellogo.h"
 
 //***************************************************************************
 // Host Probe
@@ -201,6 +202,7 @@ class cEpgHttpd : public cFrame, public cWebTools, public cSystemNotification
       void fillDoneFromEvent(char state, const char* channelname);
       int updateDoneCache();
       char getDoneState();
+      bool recordingExists();
 
       // query requests
 
@@ -221,6 +223,34 @@ class cEpgHttpd : public cFrame, public cWebTools, public cSystemNotification
       int doRecImage(MemoryStruct* data, const char* imgKey, int lfn = 0);
       std::string getLogoDir();
       std::string findLogo(const char* id, const std::string& name);
+
+      // central channel logos (weblogo.c)
+
+      struct ChannelLogos
+      {
+         std::vector<cChannelLogo::Logo> logos;
+         cChannelLogo::Selection selection;
+      };
+
+      bool centralLogos();
+      int loadLogos(const char* id, std::map<std::string,ChannelLogos>& logos);
+      std::string getLogoVariant();
+      std::string getListName(const char* id, bool* found = nullptr);
+      bool findCentralLogo(const char* id, cChannelLogo::Logo& logo, time_t& modTime);
+      int centralLogoImage(const char* id, const char* source, const char* variant, MemoryStruct* data);
+      int selectLogo(const char* id, const char* channelName, const char* source, const char* variant);
+      int storeLogo(const char* id, const char* channelName, const char* source, const char* logoName,
+                    const char* format, const char* image, int size);
+      int logosChanged();
+      int getFormerChannels(std::vector<std::pair<std::string,std::string>>& channels);
+      int doChannelLogos(MHD_Connection* tcp, json_t* obj);
+      int saveChannelLogos(json_t* jInData, json_t* response);
+      int uploadChannelLogo(json_t* jInData, json_t* response);
+      int importChannelLogos(json_t* jInData, json_t* response);
+      int loadChannelLogos(json_t* jInData, json_t* response);
+      int countUnreleasedLogos(std::map<std::string,ChannelLogos>& logos);
+      int releaseChannelLogos(json_t* jInData, json_t* response);
+      int saveVdrLogos(json_t* jInData, json_t* response);
       std::string getChannelName(const char* id);
       int doChannelLogo(MHD_Connection* connection, json_t* obj, MemoryStruct* data);
       int doChannelLogoInfo(MHD_Connection* connection, json_t* obj);
@@ -284,6 +314,9 @@ class cEpgHttpd : public cFrame, public cWebTools, public cSystemNotification
       cDbTable* useeventsDb {};
       cDbTable* mapDb {};
       cDbTable* channelListDb {};
+      cDbTable* channelLogoDb {};
+      cDbTable* channelLogoSelDb {};
+      cDbTable* channelLogoRelDb {};
       cDbTable* imageDb {};
       cDbTable* imageRefDb {};
       cDbTable* vdrDb {};
@@ -326,6 +359,13 @@ class cEpgHttpd : public cFrame, public cWebTools, public cSystemNotification
       cDbStatement* selectPendingTimerActions {};
       cDbStatement* selectDoneKeys {};
       cDbStatement* selectDoneVersion {};
+      cDbStatement* selectAllLogos {};
+      cDbStatement* selectLogosById {};
+      cDbStatement* selectAllLogoSel {};
+      cDbStatement* selectLogoSelById {};
+      cDbStatement* selectLogoRel {};
+      cDbStatement* selectRecordingKeys {};
+      cDbStatement* selectRecordingVersion {};
       cDbStatement* selectMovie {};
       cDbStatement* selectMovieActors {};
       cDbStatement* selectMovieMedia {};
@@ -361,8 +401,11 @@ class cEpgHttpd : public cFrame, public cWebTools, public cSystemNotification
       //   already recorded or planned in the EPG views
 
       std::map<std::string,char> doneCache;
+      std::set<std::string> recordingCache;         // same keys of the existing recordings
       long doneCacheCount {na};
       long doneCacheUpdSp {na};
+      long doneCacheRecCount {na};
+      long doneCacheRecUpdSp {na};
 
       // just pointer to the values of cDbTable instances. Don't free them ;)
 

@@ -59,6 +59,16 @@ cParameters::Parameter cParameters::parameters[] =
    { "epgd",     "logoPath",                       ptAscii,   "",                         "^(/.{0,149})?$",       no,    yes, yes },
    { "epgd",     "logoShowName",                   ptBool,    "1",                        "^[01]$",               no,    yes },
 
+   { "epgd",     "channelLogoUrl",                 ptAscii,   "https://raw.githubusercontent.com/picons/picons/master/build-source",
+                                                                                          "^https?://[^ ]{1,240}$", no,  yes },
+   { "epgd",     "channelLogos",                   ptBool,    "0",                        "^[01]$",               yes,   no  },   // set by the channels page
+   { "epgd",     "channelLogoVariant",             ptAscii,   "light",                    "^[a-z]{1,20}$",        yes,   no  },
+   { "epgd",     "channelLogoRequest",             ptTime,    "0",                        "^[0-9]{1,20}$",        yes,   no  },
+   { "epgd",     "channelLogoLoadedAt",            ptTime,    "0",                        "^[0-9]{1,20}$",        yes,   no  },
+   { "epgd",     "channelLogoStamp",               ptTime,    "0",                        "^[0-9]{1,20}$",        yes,   no  },
+   { "epgd",     "channelLogoVersion",             ptTime,    "0",                        "^[0-9]{1,20}$",        yes,   no  },   // released to the VDRs
+   { "epgd",     "channelLogoState",               ptAscii,   "",                         "^.{0,250}$",           yes,   no  },
+
    // no blanks and special characters, plugins use the cache path in shell commands
 
    { "epgd",     "cachePath",                      ptAscii,   "",                         "^(/[A-Za-z0-9_.+-][A-Za-z0-9_./+-]{0,148})?$", no, yes, yes },

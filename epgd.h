@@ -181,6 +181,9 @@ class cEpgd : public cFrame, public cSystemNotification
       cDbTable* mapDb {};
       cDbTable* vdrDb {};
       cDbTable* parameterDb {};
+      cDbTable* channelListDb {};
+      cDbTable* channelLogoDb {};
+      cDbTable* channelLogoSelDb {};
       cDbTable* recordingListDb {};
       cDbTable* timerDb {};
       cDbTable* messageDb {};
@@ -242,6 +245,8 @@ class cEpgd : public cFrame, public cSystemNotification
       int loadChannelmap();
       int reloadChannelmap();
       void updateChannelLists();
+      int updateChannelLogos();
+      int loadChannelLogos(std::string& result);
       int updateMapOrder();
       int updateMapNames();
       bool isKnownChannel(const std::string& channelId);

@@ -96,12 +96,15 @@ export function channelLogo(id) {
       .on('error', function () { $(this).replaceWith($('<span class="channel-name">').text(name)); });
 }
 
-// marker for an event which is already recorded ('R') or planned by a timer
-//   on another channel / time ('Q', 'C') – see 'donestate' of data/events
+// marker for an event – green: a recording exists ('recexists'), blue: only noted as recorded in the
+//   done list ('R'), alarm: planned by a timer on another channel / time ('Q', 'C') – see data/events
 
 export function doneBadge(e) {
+   if (e.recexists)
+      return $('<span class="badge badge-done">').attr('title', tr.pages.eventDetail.recordingExists).html(icon('check'));
+
    if (e.donestate === 'R')
-      return $('<span class="badge badge-done">').attr('title', tr.pages.eventDetail.alreadyRecorded).html(icon('check'));
+      return $('<span class="badge badge-done-only">').attr('title', tr.pages.eventDetail.alreadyRecorded).html(icon('check'));
 
    if (!e.timerid && (e.donestate === 'Q' || e.donestate === 'C'))
       return $('<span class="badge badge-planned">').attr('title', tr.pages.eventDetail.plannedOther).html(icon('alarm'));

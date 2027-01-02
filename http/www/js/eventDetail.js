@@ -630,7 +630,7 @@ function renderTop(e, sc, media, ep) {
          $('<div class="ed-rating">').append(
             e.numrating ? $('<span class="rate">').addClass('rate' + e.numrating) : null,
             e.tipp ? $('<span class="badge badge-tipp">').text(e.tipp) : null,
-            doneBadge(e)?.append(' ', $('<span>').text(e.donestate === 'R' ? tre.alreadyRecorded : tre.plannedOther)),
+            doneBadge(e)?.append(' ', $('<span>').text(e.recexists ? tre.recordingExists : e.donestate === 'R' ? tre.alreadyRecorded : tre.plannedOther)),
             e.txtrating ? $('<span class="ed-txtrating">').text(e.txtrating) : null,
             e.shortreview ? $('<span>').text(e.shortreview) : null),
          stars.children().length ? stars : null,

@@ -48,7 +48,7 @@ endif
 
 OBJDIR = obj
 
-MAINOBJS += main.o update.o plugin.o epgdconfig.o channelmap.o channelmapfile.o series.o svdrpclient.o episode.o
+MAINOBJS += main.o update.o plugin.o epgdconfig.o channelmap.o channelmapfile.o channellogo.o logoloader.o series.o svdrpclient.o episode.o
 MAINOBJS += tvdbmanager.o moviedbmanager.o
 
 OBJS += $(addprefix $(OBJDIR)/,$(MAINOBJS))
@@ -58,7 +58,7 @@ OBJS += scraper/tvdbscraper/tvdbseries.o
 OBJS += scraper/moviedbscraper/themoviedbscraper.o scraper/moviedbscraper/moviedbmovie.o
 OBJS += scraper/moviedbscraper/moviedbactor.o
 
-MAINHTTPOBJS += epgdconfig.o channelmapfile.o webstore.o webdo.o webstream.o webremote.o webtools.o httpd.o svdrpclient.o
+MAINHTTPOBJS += epgdconfig.o channelmapfile.o channellogo.o webstore.o webdo.o weblogo.o webstream.o webremote.o webtools.o httpd.o svdrpclient.o
 
 HTTPOBJS += $(addprefix $(OBJDIR)/,$(MAINHTTPOBJS))
 

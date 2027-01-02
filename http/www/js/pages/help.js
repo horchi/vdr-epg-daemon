@@ -37,7 +37,7 @@ export function render($content, params = {}) {
          }
       });
 
-   $toc.find('a').filter((i, a) => a.getAttribute('href') === '#help?t=' + params.t).addClass('active');
+   $toc.find('a').filter((i, a) => a.getAttribute('href') === '#help?t=' + (sections.some((s) => s.id === params.t) ? params.t : sectionOf(params.t))).addClass('active');
 }
 
 // small '?' button showing a help topic (id as in the help sections, e.g. 'sTNameMode') in a dialog
@@ -67,7 +67,7 @@ export function showHelp(topic) {
    const $dlg = dialog({
       title: tr.menu.help, cls: 'dlg-help',
       content: $('<div class="help-popup">').append($text,
-         $('<p class="small">').append($('<a class="help-full">').attr('href', '#help?t=' + (section ? topic : sectionOf(topic))).text('Ganze Hilfe öffnen …')))
+         $('<p class="small">').append($('<a class="help-full">').attr('href', '#help?t=' + (section || $topic.length ? topic : 'intro')).text('Ganze Hilfe öffnen …')))
    });
 
    // links to other help topics open them in the dialog (the page behind, e.g. a form, stays as it is),
