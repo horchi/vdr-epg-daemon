@@ -90,11 +90,7 @@ class cConfiguration
             allTrim(name);
 
             if (atConfigItem(name, value) != success)
-            {
-               fprintf(stderr, "Found unexpected parameter '%s', ignoring\n", name);
-               // free(fileName);
-               // return fail;
-            }
+               tell(eloAlways, "Found unexpected parameter '%s', ignoring\n", name);
 
             count++;
          }
